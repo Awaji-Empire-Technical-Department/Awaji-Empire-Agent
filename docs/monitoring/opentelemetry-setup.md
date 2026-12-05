@@ -1,8 +1,8 @@
 # OpenTelemetry 導入手順（Proxmox VE 9.1 / Ubuntu 24.04 LXC / OTel Collector 0.164 / Prometheus 2.45）
 
-- **ステータス**: 下書き。**この手順はまだ誰も実機で通していない**。設定ファイルを `otelcol validate` で検査したこともない（[ADR-034](../adr/031-040/034-opentelemetry-introduction.md) の「未検証」）。最初に通した人が、つまずいた点を [zabbix-lessons.md](zabbix-lessons.md) の「OpenTelemetry」の欄に書き、この手順を直す。
+- **ステータス**: 下書き。**この手順はまだ誰も実機で通していない**。設定ファイルを `otelcol validate` で検査したこともない（[ADR-035](../adr/031-040/035-opentelemetry-introduction.md) の「未検証」）。最初に通した人が、つまずいた点を [zabbix-lessons.md](zabbix-lessons.md) の「OpenTelemetry」の欄に書き、この手順を直す。
 - **作成日**: 2026-11-06
-- **前提の決定**: [ADR-034](../adr/031-040/034-opentelemetry-introduction.md)（Zabbix 8.0 と並行して入れ、役割を分ける）
+- **前提の決定**: [ADR-035](../adr/031-040/035-opentelemetry-introduction.md)（Zabbix 8.0 と並行して入れ、役割を分ける）
 - **関連**: [Zabbix 構成案](zabbix-architecture.md) / [監視設計](monitoring-design.md) / [Zabbix セットアップ手順](zabbix-setup.md)
 
 ---
@@ -12,11 +12,11 @@
 Zabbix は「決めた条件を満たしたら知らせる」道具で、何を見るかを人が先に決める。
 OpenTelemetry（以下 OTel）は、**データの取り方と運び方の標準**で、取ったデータをどこへ送るか（Prometheus・Zabbix・SaaS）を後から変えられる。
 
-| | Zabbix 8.0（ADR-033） | OpenTelemetry（この手順） |
+| | Zabbix 8.0（ADR-034） | OpenTelemetry（この手順） |
 |---|---|---|
 | 役割 | 判断して**知らせる**（トリガー・依存関係・通知） | **集めて運ぶ**（Collector）。眺めるのは Grafana |
 | 見るもの | 前提の崩れ（venv・OS バージョン・再起動の繰り返し）、サービスの死活、外形 | Proxmox ホストと全ゲストの資源の推移、アプリ層ゲストの OS の指標 |
-| 通知 | **出す**（通知は Zabbix に一本化。ADR-033） | **出さない**（同じ障害で 2 通来るのを避ける） |
+| 通知 | **出す**（通知は Zabbix に一本化。ADR-034） | **出さない**（同じ障害で 2 通来るのを避ける） |
 
 さくらインターネットも、ネットワーク機器と物理サーバーは Zabbix で見続け、マイクロサービスのメトリクスを OTel Collector で集め直している（[さくらのIaaS基盤のモニタリングとOpenTelemetry](https://knowledge.sakura.ad.jp/45164/)、2025-07-30）。この手順は、それを自宅の規模で同じように分けて試すためのもの。
 
@@ -33,7 +33,7 @@ graph LR
             GW["otelcol（ゲートウェイ）\n:4318 HTTP / :4317 gRPC"]
             PROM[("Prometheus 2.45\n:9090")]
         end
-        subgraph ZBX["Zabbix CT（ADR-033）"]
+        subgraph ZBX["Zabbix CT（ADR-034）"]
             Z["Zabbix 8.0"]
         end
     end
@@ -268,7 +268,7 @@ pct snapshot <OTEL_CTID> o2-installed --description "prometheus 2.45 + otelcol 0
 `/etc/otelcol/config.yaml`:
 
 ```yaml
-# 根拠: docs/monitoring/opentelemetry-setup.md 手順 4、ADR-034
+# 根拠: docs/monitoring/opentelemetry-setup.md 手順 4、ADR-035
 extensions:
   health_check:
     endpoint: 127.0.0.1:13133
@@ -398,7 +398,7 @@ curl -s http://<OTEL_IP>:9090/api/v1/label/__name__/values | tr ',' '\n' | head 
 - まず自分で 3 枚だけ作る: **ホストの CPU・メモリ**、**ゲストごとのメモリ**、**ストレージの使用率**。
 - 公開されている「Proxmox VE Dashboard」（Grafana.com の ID 23855）は、Proxmox 9 の OpenTelemetry の送信を前提にしている、と説明に書かれている【要確認: どのデータソース（Prometheus か）向けか、メトリクス名が手順 5 で見たものと合うか】。合わなければ使わない。
 
-**アラートは Grafana に設定しない**（通知は Zabbix に一本化。ADR-033）。
+**アラートは Grafana に設定しない**（通知は Zabbix に一本化。ADR-034）。
 
 **確認方法**: Grafana のダッシュボードに、Proxmox ホストの値が 10 分以上途切れずに出ている。`pct stop` などでゲストを 1 つ止めると、そのゲストの線が途切れる（Proxmox から送られる値が止まる）。
 
@@ -421,7 +421,7 @@ Proxmox からの値は「外から見た」ゲストの資源。ゲストの中
 手順 3 と同じく、**先に設定ファイルを置いてから** `dpkg -i --force-confold` で入れる。`/etc/otelcol/config.yaml`（アプリ層ゲスト）:
 
 ```yaml
-# 根拠: docs/monitoring/opentelemetry-setup.md 手順 7、ADR-034
+# 根拠: docs/monitoring/opentelemetry-setup.md 手順 7、ADR-035
 # このゲストでは何も待ち受けない（receivers は host_metrics だけ）
 receivers:
   host_metrics:

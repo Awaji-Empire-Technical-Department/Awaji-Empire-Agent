@@ -1,4 +1,4 @@
-# ADR-034: OpenTelemetry の導入（Zabbix 8.0 と並行し、役割を分ける）
+# ADR-035: OpenTelemetry の導入（Zabbix 8.0 と並行し、役割を分ける）
 
 - **ステータス**: 提案中（下書き。導入前）
 - **作成日**: 2026-11-06
@@ -9,7 +9,7 @@
 
 ## 背景 (Context)
 
-[ADR-033](033-zabbix-monitoring-introduction.md) で、「前提の崩れ」を見るために Zabbix を入れると決めた（2026-11-06 にバージョンを 8.0 LTS に決定）。
+[ADR-034](034-zabbix-monitoring-introduction.md) で、「前提の崩れ」を見るために Zabbix を入れると決めた（2026-11-06 にバージョンを 8.0 LTS に決定）。
 
 そのあと、OpenTelemetry（以下 OTel）も入れるかを検討した。きっかけは 2 つ。
 
@@ -24,7 +24,7 @@
 
 ## 決定事項 (Decision)
 
-1. **Zabbix は置き換えない。両方入れて役割を分ける。** Zabbix は「判断して知らせる」、OTel は「集めて運ぶ」。**通知は Zabbix だけ**から出す（ADR-033 のまま）。
+1. **Zabbix は置き換えない。両方入れて役割を分ける。** Zabbix は「判断して知らせる」、OTel は「集めて運ぶ」。**通知は Zabbix だけ**から出す（ADR-034 のまま）。
 2. **専用の非特権 LXC（OTel CT）**を作り、OTel Collector（コア版 `otelcol` 0.164.0）をゲートウェイとして置く。貯めるのは同じ CT の **Prometheus 2.45（Ubuntu の apt 版）**で、Collector から remote write で送る。見るのは既存の Grafana。
 3. **段階 1（最初にやる）**: Proxmox VE 9 の Metric Server（OpenTelemetry）から OTLP/HTTP で Collector に送る。Proxmox ホストにも本番のゲストにも、何も入れない。
 4. 段階 2: アプリ層ゲストに Collector をエージェントとして入れ、`host_metrics` で OS の指標を送る。段階 3（アプリの計装）と段階 4（Zabbix 8.0 の APM との比較）は、それぞれ別の ADR で決める。
@@ -35,8 +35,8 @@
 
 ### Zabbix と OTel を両方入れる
 
-- **OTel は「判断して知らせる」部分を持たない**: OTel が決めているのは、データの形式（OTLP）と、集めて運ぶ仕組み（SDK・Collector）まで。アラートの判断は、送り先（Prometheus の Alertmanager・Zabbix・SaaS）の仕事になる。OTel だけにすると、ADR-033 で決めた「前提の崩れ」のトリガーと通知を、別の道具で作り直すことになる。
-- **INC-001 型の監視は、OTel の標準の部品では作れない**: ADR-033 の UserParameter（`test -x .venv/bin/python3`、`import quart, discord, hypercorn`、`NRestarts`）にあたる receiver は、コア版 Collector にはない。
+- **OTel は「判断して知らせる」部分を持たない**: OTel が決めているのは、データの形式（OTLP）と、集めて運ぶ仕組み（SDK・Collector）まで。アラートの判断は、送り先（Prometheus の Alertmanager・Zabbix・SaaS）の仕事になる。OTel だけにすると、ADR-034 で決めた「前提の崩れ」のトリガーと通知を、別の道具で作り直すことになる。
+- **INC-001 型の監視は、OTel の標準の部品では作れない**: ADR-034 の UserParameter（`test -x .venv/bin/python3`、`import quart, discord, hypercorn`、`NRestarts`）にあたる receiver は、コア版 Collector にはない。
 - **さくらインターネットも分けている**: 機器は Zabbix、サービスのメトリクスは OTel。自宅で同じように分けて試すことで、両方を触って比べた感触を自分の言葉で話せる。
 
 ### 段階 1: Proxmox の Metric Server から送る
@@ -45,7 +45,7 @@
 pvesh create /cluster/metrics/server/otel --type opentelemetry --server <OTEL_IP> --port 4318 --otel-protocol http
 ```
 
-- **エージェントを入れない**: Proxmox VE 9 から、外部の Metric Server の送り先に `opentelemetry` を選べる（API の `type` の選択肢は `graphite`・`influxdb`・`opentelemetry`）。ハイパーバイザに外部のリポジトリとパッケージを足さずに済む。ADR-033 で「Proxmox ホストにはエージェントを入れない」と決めた理由と同じ。
+- **エージェントを入れない**: Proxmox VE 9 から、外部の Metric Server の送り先に `opentelemetry` を選べる（API の `type` の選択肢は `graphite`・`influxdb`・`opentelemetry`）。ハイパーバイザに外部のリポジトリとパッケージを足さずに済む。ADR-034 で「Proxmox ホストにはエージェントを入れない」と決めた理由と同じ。
 - **`--port 4318`**: 送り方は OTLP/HTTP（API の項目が `otel-protocol` = `http`/`https`、`otel-path` = 既定 `/v1/metrics`）。4318 は OTLP/HTTP の既定のポートで、Collector の `otlp` receiver の HTTP の既定とも合う。
 - **`--otel-protocol http`**（既定は `https`）: Collector 側に証明書を用意していない。流れるのは LAN の中だけで、中身は資源の数値だけ。代わりに、OTel CT の 4318 に届く送信元を Proxmox ホストの IP だけに絞る（手順 8）。TLS は後の課題として手順書の 11 章に残した。
 
@@ -110,13 +110,13 @@ ARGS="--web.listen-address=<OTEL_IP>:9090 --web.enable-remote-write-receiver --s
 
 | 選択肢 | 理由 |
 |---|---|
-| Zabbix をやめて OTel だけにする | OTel は判断と通知を持たない。ADR-033 の「前提の崩れ」の監視を別の道具で作り直すことになる。Zabbix の運用経験という学習の目的も満たせない |
+| Zabbix をやめて OTel だけにする | OTel は判断と通知を持たない。ADR-034 の「前提の崩れ」の監視を別の道具で作り直すことになる。Zabbix の運用経験という学習の目的も満たせない |
 | OTel を入れず Zabbix だけにする | 「OTel を自宅で試す」と外部に書いた内容を実行できない。さくらインターネットが移行している仕組みを触らずに話すことになる |
 | Collector から Zabbix 8.0 に直接送る（APM） | Zabbix 8.0 で OTLP を受けるのは proxy で、保存先に ClickHouse が必要（`TelemetryProvider` の選択肢は `clickhouse` だけ）。proxy と ClickHouse の 2 つが増える。トレースがないうちは APM の機能がほとんど活きない。段階 4 として後回しにした |
 | Prometheus 3.x を公式のバイナリで入れ、OTLP で受ける | remote write を挟まずに済むが、更新を自分で追う必要がある。手順書の 11 章の課題にした |
 | `contrib` 版の Collector | 使わない部品が多く、脆弱性の通知を読む範囲が広がる |
 | Proxmox ホストに Collector を入れる | ハイパーバイザにパッケージを足すことになる。Metric Server の機能で足りる |
-| Grafana でアラートを出す | 同じ障害で Zabbix と Grafana から 2 通来て、どちらを見ればよいかが曖昧になる（ADR-033） |
+| Grafana でアラートを出す | 同じ障害で Zabbix と Grafana から 2 通来て、どちらを見ればよいかが曖昧になる（ADR-034） |
 | Zabbix CT に Collector と Prometheus を同居 | 比べる対象どうしが互いに影響する |
 
 ## 影響 (Consequences)
@@ -171,7 +171,7 @@ ARGS="--web.listen-address=<OTEL_IP>:9090 --web.enable-remote-write-receiver --s
 
 ## 関連ドキュメント
 
-- 関連 ADR: [ADR-033](033-zabbix-monitoring-introduction.md)（Zabbix の導入。通知は Zabbix に一本化）
+- 関連 ADR: [ADR-034](034-zabbix-monitoring-introduction.md)（Zabbix の導入。通知は Zabbix に一本化）
 - 手順書: [docs/monitoring/opentelemetry-setup.md](../../monitoring/opentelemetry-setup.md)
 - さくらインターネットの事例: <https://knowledge.sakura.ad.jp/45164/>、<https://knowledge.sakura.ad.jp/51163/>
 - Collector のリリース: <https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.164.0>

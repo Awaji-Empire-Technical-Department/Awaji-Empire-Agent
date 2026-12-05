@@ -372,7 +372,7 @@ Hostname=<APP_HOST>
 ```
 
 - `Hostname=` は Zabbix の Web UI に登録するホスト名と完全に一致させる。
-- **`ServerActive=` は空にする**（既定の `127.0.0.1` のままにも、`<ZBX_IP>` にもしない）。この構成はパッシブだけを使う（ADR-033 の決定 5）。`ServerActive` に値があると、エージェントが自分から Zabbix サーバーの 10051 へアクティブチェックの設定を取りに行く。ホストを Web UI に登録する前（手順 7.3 の前）だと、ログに `cannot connect to [<ZBX_IP>:10051]: ... SSL alert number 40`（PSK のハンドシェイクの失敗）と `active check configuration update ... started to fail` が出続ける。2026-11-06 の初回の導入で実際に起きた（[zabbix-lessons.md](zabbix-lessons.md)）。
+- **`ServerActive=` は空にする**（既定の `127.0.0.1` のままにも、`<ZBX_IP>` にもしない）。この構成はパッシブだけを使う（ADR-034 の決定 5）。`ServerActive` に値があると、エージェントが自分から Zabbix サーバーの 10051 へアクティブチェックの設定を取りに行く。ホストを Web UI に登録する前（手順 7.3 の前）だと、ログに `cannot connect to [<ZBX_IP>:10051]: ... SSL alert number 40`（PSK のハンドシェイクの失敗）と `active check configuration update ... started to fail` が出続ける。2026-11-06 の初回の導入で実際に起きた（[zabbix-lessons.md](zabbix-lessons.md)）。
 
 ### 7.2 PSK
 

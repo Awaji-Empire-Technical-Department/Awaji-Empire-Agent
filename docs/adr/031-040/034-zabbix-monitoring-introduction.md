@@ -1,8 +1,8 @@
-# ADR-033: Zabbix による監視基盤の導入（構成・DB・公開方法）
+# ADR-034: Zabbix による監視基盤の導入（構成・DB・公開方法）
 
 - **ステータス**: 提案中（下書き。導入前）
 - **作成日**: 2026-11-05
-- **更新日**: 2026-11-06（Zabbix のバージョンを 8.0 LTS に決定。OpenTelemetry との役割分担を [ADR-034](034-opentelemetry-introduction.md) に分けた）
+- **更新日**: 2026-11-06（Zabbix のバージョンを 8.0 LTS に決定。OpenTelemetry との役割分担を [ADR-035](035-opentelemetry-introduction.md) に分けた）
 - **作成者**: Wanyaldee
 - **ブランチ**: `Wanyaldee/zabbix-setup-doc`
 
@@ -41,7 +41,7 @@
 5. エージェントは**エージェント 2 をパッシブで**使い、**ホストごとに別の PSK で暗号化**する。Proxmox ホストにはエージェントを入れず、読み取り専用の API トークンで見る。
 6. 監視項目は「前提の崩れ」（INC-001 型）を独立した区分として持つ（[監視設計](../../monitoring/monitoring-design.md) の C 区分）。
 7. Zabbix のバージョンは **8.0 LTS** にする（2026-11-06 に本人が決定）。
-8. OpenTelemetry も並行して入れる。役割の分け方は [ADR-034](034-opentelemetry-introduction.md) で決める。
+8. OpenTelemetry も並行して入れる。役割の分け方は [ADR-035](035-opentelemetry-introduction.md) で決める。
 
 詳しい内容は次のドキュメントにある。
 
@@ -109,7 +109,7 @@ dpkg-deb --fsys-tarfile zabbix-release_latest_8.0+ubuntu24.04_all.deb | tar -xO 
 
 - **7.0 で始めて後から上げる案をやめた**: 7.0 のフルサポートは 2027-06-30 まで。8.0 で始めれば 2029-11-30 まで上げ直しが要らない。
 - **前日に懸念していた点が解消していた**: 2026-11-05 の時点では、リポジトリ設定パッケージ（`1:8.0-0.4`）が `stable` を指さず `unstable` が有効だった。2026-11-06 に取り直すと `1:8.0-0.5` になり、`stable` を指して `unstable` は `Enabled: no` だった。手順書では、入れる前に `.sources` を表示して確かめる手順を残した。この値は日によって変わりうるため。
-- **OpenTelemetry と比べられる**: 8.0 から、OpenTelemetry のデータを Zabbix で扱う機能（APM）が入った。ADR-034 で入れる OpenTelemetry と比べる材料になる。ただし APM には proxy と ClickHouse が要るので、この ADR の範囲では入れない（ADR-034 の段階 4）。
+- **OpenTelemetry と比べられる**: 8.0 から、OpenTelemetry のデータを Zabbix で扱う機能（APM）が入った。ADR-035 で入れる OpenTelemetry と比べる材料になる。ただし APM には proxy と ClickHouse が要るので、この ADR の範囲では入れない（ADR-035 の段階 4）。
 
 ### 前提の崩れを見る UserParameter（INC-001 への直接の答え）
 

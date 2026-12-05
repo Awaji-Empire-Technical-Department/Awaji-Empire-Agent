@@ -6,7 +6,7 @@ Zabbix は「判断して知らせる」、OpenTelemetry は「集めて運ぶ�
 - **ステータス**: 下書き（未導入。本人が手順書を見ながら導入する）
 - **作成日**: 2026-11-05（2026-11-06 に Zabbix 8.0 への変更と OpenTelemetry を追加）
 - **作成者**: Wanyaldee
-- **関連 ADR**: [ADR-033: Zabbix による監視基盤の導入](../adr/031-040/033-zabbix-monitoring-introduction.md)（提案中）/ [ADR-034: OpenTelemetry の導入](../adr/031-040/034-opentelemetry-introduction.md)（提案中）
+- **関連 ADR**: [ADR-034: Zabbix による監視基盤の導入](../adr/031-040/034-zabbix-monitoring-introduction.md)（提案中）/ [ADR-035: OpenTelemetry の導入](../adr/031-040/035-opentelemetry-introduction.md)（提案中）
 
 ---
 

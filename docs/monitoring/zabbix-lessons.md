@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | YYYY-MM-DD | 手順 0 | 事前確認 | | | |
 | | 手順 1 | | | | |
-| 2026-11-06 | 手順 7 | アプリ層ゲスト（01sv-ubuntu）にエージェント 2 を入れ、PSK を設定 | エージェントのログに `cannot connect to [<ZBX_IP>:10051]: ... SSL alert number 40` が出続けた | **手順書の誤り**。7.1 で `ServerActive=<ZBX_IP>` を書かせていたため、パッシブだけの設計（ADR-033 決定 5）なのにアクティブチェックを試みていた。`ServerActive=` を空にするよう手順書を直した | Wanyaldee |
+| 2026-11-06 | 手順 7 | アプリ層ゲスト（01sv-ubuntu）にエージェント 2 を入れ、PSK を設定 | エージェントのログに `cannot connect to [<ZBX_IP>:10051]: ... SSL alert number 40` が出続けた | **手順書の誤り**。7.1 で `ServerActive=<ZBX_IP>` を書かせていたため、パッシブだけの設計（ADR-034 決定 5）なのにアクティブチェックを試みていた。`ServerActive=` を空にするよう手順書を直した | Wanyaldee |
 | 2026-12-05 | 手順 9.2 | 本番 MariaDB に監視ユーザー `zbx_monitor` を作成 | パスワードが `<ZBX_MONITOR_PASSWORD>` という文字列のまま登録された | **プレースホルダの置き換え漏れ**。SQL の中に `<...>` がそのまま書いてあり、貼ってそのまま実行できてしまう。`ALTER USER` で書き換え、Zabbix のマクロ `{$MYSQL.PASSWORD}` も同じ値にする【要確認: 書き換えたか】 | Wanyaldee |
 | 2026-12-05 | 手順 10 | *Media types → Discord → Test* で通知を試験 | `Incorrect "event_source" parameter given: {EVENT.SOURCE}. Must be 0-4.` で失敗 | **手順書の不足**。Test 画面ではマクロが置き換わらないので、`{...}` の欄に実際の値を入れて送る必要がある。手順 10 の確認方法に書き足した | Wanyaldee |
 | 2026-12-05 | 手順 7・11 | アラート試験の前に Host availability を確認 | 2 台（アプリ層・DB）が Not available。トリガー「Linux: Zabbix agent is not available (for 3m)」 | 最初はファイアウォールを疑ったが、エラーは `TCP successful, cannot establish TLS ... decode error` で、ポートは開いていた。PSK の identity か値の不一致を疑っている（7.2 の `TLSPSKIdentity=PSK-<APP_HOST>` の置き換え漏れの可能性）【要確認: 原因】 | Wanyaldee |

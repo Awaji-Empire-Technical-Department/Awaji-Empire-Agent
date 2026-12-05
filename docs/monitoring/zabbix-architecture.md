@@ -2,7 +2,7 @@
 
 - **ステータス**: 下書き（未導入）
 - **作成日**: 2026-11-05
-- **関連**: [監視設計](monitoring-design.md) / [セットアップ手順](zabbix-setup.md) / [ADR-033](../adr/031-040/033-zabbix-monitoring-introduction.md)
+- **関連**: [監視設計](monitoring-design.md) / [セットアップ手順](zabbix-setup.md) / [ADR-034](../adr/031-040/034-zabbix-monitoring-introduction.md)
 
 ---
 
