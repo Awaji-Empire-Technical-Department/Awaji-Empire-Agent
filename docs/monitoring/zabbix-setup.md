@@ -561,7 +561,7 @@ JSON が返り、有効期限が入っている。
    - 変更記録用: Information のみ
 5. *Alerts → Actions → Trigger actions* で、問題発生時と回復時に通知するアクションを作る。Disaster・High のメッセージにメンションを入れる【要確認: Discord の Webhook でメンションを効かせる書き方】。
 
-**確認方法**: *Media types → Discord → Test* で、両方のチャンネルにテストメッセージが届く。
+**確認方法**: *Media types → Discord → Test* で、両方のチャンネルにテストメッセージが届く。Test 画面ではマクロが置き換わらないので、`{...}` のままの欄を実際の値にしてから送る（`event_source` = `0`、`event_value` = `1`、`event_update_status` = `0`、ID の欄は適当な数字、送り先の欄は Webhook URL）。マクロのまま送ると `Incorrect "event_source" parameter given: {EVENT.SOURCE}. Must be 0-4.` で失敗する。
 
 ---
 
