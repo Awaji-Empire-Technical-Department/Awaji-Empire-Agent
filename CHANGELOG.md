@@ -9,6 +9,7 @@
 
 ### Added
 
+- **PR の CI**（ADR-037、#149）: `.github/workflows/ci.yml` で、master への PR ごとに `uv run pytest` と `cargo test --locked` を回す。flake8 は構文エラーと未定義名だけを見て、`.venv` は対象から外す
 - **webapp → database_bridge のトレース**（ADR-036）: webapp（Quart の ASGI ミドルウェアと httpx）と bridge（axum の `TraceLayer`）を OpenTelemetry で計装し、`traceparent` で 1 本のトレースにつなぐ。OTLP/HTTP で送る。`OTEL_EXPORTER_OTLP_ENDPOINT` が設定されていなければ何もしない（設定するまで本番の挙動は変わらない）
 - 依存: Python に `opentelemetry-sdk`・`opentelemetry-exporter-otlp-proto-http`・`opentelemetry-instrumentation-asgi`・`opentelemetry-instrumentation-httpx`、Rust に `opentelemetry`・`opentelemetry_sdk`・`opentelemetry-otlp`・`opentelemetry-http`・`tracing-opentelemetry`
 
@@ -23,6 +24,7 @@
 
 ### Fixed
 
+- **テストを通らないままデプロイされる問題**（ADR-037、#149）: `deploy.yml`（名前を「CD」に変更）が `ci.yml` を呼び、テストが通ったときだけ本番・テスト環境に反映する
 - **大会・称号のロール操作が動かない問題**: `routes/lobby.py`・`routes/tournament.py` が廃止済みの `token.txt` のみからトークンを読んでおり、`.env` 運用ではロール付与/削除が無言でスキップされていた（ADR-023 の移行漏れ・LESSON-008 と同型）。`DISCORD_TOKEN` から読むように修正
 - **`infra/nginx-awaji.conf` が本番で効いていなかった問題**: nginx.org 版の nginx.conf は `conf.d/*.conf` しか読まず、sites-enabled 前提の設定は読まれていなかった。Cloudflare Tunnel も `:5000` 直で、/static/ の配信や /ws/ のタイムアウト延長が使われていなかった。有効化手順を `conf.d/awaji-empire.conf` へのシンボリックリンクに改めた（#146、ADR-033、LESSON-009）
 - **`scripts/deploy.sh` の nginx 手順が効かない問題**: sites-available へのコピーと sites-enabled のリンクをやめ、`conf.d/awaji-empire.conf` → `infra/nginx-awaji.conf` のシンボリックリンクを作るようにした（#147）
@@ -30,6 +32,7 @@
 
 ### Removed
 
+- `.github/workflows/python-package.yml`: flake8 が `.venv` を検査して常に失敗し、pytest まで進んでいなかった。`ci.yml` に置き換えた（ADR-037）
 - `token.txt` フォールバック（`routes/survey.py`・`routes/event.py`）
 - 未使用ファイル: `config.py.example`（ルート / `discord_bot/` の重複）、`discord_bot/cogs/voice_keeper.py.example`、`discord_bot/main.py`（TODO のままのスタブ）、`db_repair.py`（一度きりの破壊的 DB 修復スクリプト）
 - `webapp.py` に残っていた作業用コメント

@@ -1,12 +1,17 @@
-name: CI/CD Deploy
+name: CD
 
 on:
   push:
     branches: [master, test]
 
 jobs:
+  # マージ後の master は PR で試した状態と違うことがあるので、デプロイ前にもう一度テストする
+  test:
+    uses: ./.github/workflows/ci.yml
+
   deploy-production:
     name: Deploy to Production
+    needs: test
     if: github.ref == 'refs/heads/master'
     runs-on: [self-hosted, 01sv-ubuntu]
     steps:
@@ -55,6 +60,7 @@ jobs:
 
   deploy-test:
     name: Deploy to Test
+    needs: test
     if: github.ref == 'refs/heads/test'
     runs-on: [self-hosted, 02sv-testenv]
     steps:
