@@ -28,6 +28,7 @@ services:
     env_file: ./discord_bot/.env
     environment:
       DB_HOST: mariadb
+      WEBAPP_HOST: 0.0.0.0
     ports:
       - "5000:5000"
     depends_on:

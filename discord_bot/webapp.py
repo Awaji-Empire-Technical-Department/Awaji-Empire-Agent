@@ -302,5 +302,5 @@ async def index():
         return f"System Error: {e}", 500
 
 if __name__ == '__main__':
-    # ローカル開発用設定
-    app.run(host='0.0.0.0', port=5000)
+    # 本番は nginx (127.0.0.1:80) 経由でのみ受ける。Docker ではポート公開のため WEBAPP_HOST=0.0.0.0 を渡す
+    app.run(host=os.getenv('WEBAPP_HOST', '127.0.0.1'), port=5000)
