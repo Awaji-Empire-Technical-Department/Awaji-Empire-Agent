@@ -225,3 +225,57 @@ ADR-023 で Bot のトークンを `token.txt` から `.env` の `DISCORD_TOKEN`
 > **トークン等のシークレットは `.env`(DISCORD_TOKEN) を唯一の正とし、Bot だけでなく
 > webapp の routes/services も同じ取得経路にすること。`token.txt` 依存を残さない。**
 > モジュール読込時に env を参照するなら `load_dotenv()` を import より前に置く。
+
+---
+
+## LESSON-009: nginx.org 版への入れ替えで sites-enabled が読まれず、dashboard が nginx を通っていなかった
+
+- **発見日**: 2026-12-06
+- **症状**: 表面上の不具合はない。`infra/nginx-awaji.conf` で決めた /static/ 配信・/ws/ のタイムアウト延長が本番で効いていなかった
+- **修正**: 設定を conf.d へシンボリックリンクで有効化し、Quart の待ち受けを 127.0.0.1 に変更。Tunnel のトークンを環境変数化
+
+### 何が起きたか
+
+nginx を nginx.org のリポジトリ版（1.30.x）へ入れ替えた時に、`/etc/nginx/nginx.conf` が nginx.org 版に置き換わった（たぶん 2026-11-19 の更新時）。
+nginx.org 版の nginx.conf は `include /etc/nginx/conf.d/*.conf;` だけで、Debian 系の `sites-enabled/*` を読まない。
+その結果、:80 で有効なのは `conf.d/default.conf`（初期ページ）だけになっていた。
+
+一方で Cloudflare Tunnel（トークン方式、ingress はダッシュボード管理）は
+`dashboard.awajiempire.net` → `http://192.168.50.68:5000` に向いていたため、nginx を通らず Quart に直接届いていた。
+そのため画面は普通に動き、誰も気付かなかった。
+
+確認に使ったコマンド:
+
+```bash
+grep -n include /etc/nginx/nginx.conf            # conf.d しか読んでいない
+curl -sI -H 'Host: dashboard.awajiempire.net' http://127.0.0.1/   # 200, "Welcome to nginx!"
+curl -sI http://127.0.0.1:5000/                  # 302 /login, server: hypercorn-h11
+journalctl -u cloudflared | grep "Updated to new configuration"  # トークン方式でも ingress がログに出る
+```
+
+あわせて次の2点も見つかった。
+
+- Quart が `0.0.0.0:5000` で待ち受けており、LAN から nginx を通さずに届く
+- `cloudflared ... --token <トークン>` がコマンドライン引数にあり、`ps` や `systemctl status` で誰でも読める
+
+### 対応
+
+1. `/etc/nginx/conf.d/awaji-empire.conf` → `/Awaji-Empire-Agent/infra/nginx-awaji.conf` のシンボリックリンクを作成し、nginx を restart（実行中が 1.30.7、パッケージが 1.30.8 とずれていたため）。名前順で default.conf より先に読まれるので、:80 の既定サーバーになる
+2. Tunnel のトークンを `/etc/default/cloudflared`（root:root 600）の `TUNNEL_TOKEN` に移し、unit の ExecStart から `--token` を外した。元の unit は `/root/cloudflared.service.bak`（600）
+3. `webapp.py` の待ち受けを `WEBAPP_HOST`（既定 127.0.0.1）に変更。Docker はポート公開のため `docker-compose.yml` で 0.0.0.0 を渡す
+4. Cloudflare ダッシュボードで dashboard の service を `http://192.168.50.68:80` に変更（3 のデプロイより先に行う）。
+   最初は `http://localhost:80` にしたが、外からは 502 になり、リクエストはこのサーバーの cloudflared に届いていなかった。
+   原因は、同じ Tunnel の connector が Proxmox ホストでも動いていたこと。リクエストがそちらへ回ると、
+   localhost はそのホスト自身を指すため 502 になる。LAN の IP にしたら通った。
+   **ingress の service に localhost を書くのは、connector がそのホストにしかないと確かめてからにする**
+5. トークンは作業中に平文で表示されたため、ダッシュボードの Rotate token で作り直し、`/etc/default/cloudflared` を差し替えた。
+   Proxmox ホストの connector も同じトークンで動いていたので、そちらも差し替えた。
+   `cloudflared service install <TOKEN>` を使うと unit の引数に `--token` が戻るので使わない
+
+### ルール
+
+> **nginx のパッケージを入れ替えたら、`grep include /etc/nginx/nginx.conf` で読み込み先を確かめる。
+> 設定ファイルは置いただけで有効とは限らない。`curl -H 'Host: <本番ドメイン>' http://127.0.0.1/` で、
+> 実際にどの server が応えているかを確かめる。**
+> Tunnel の ingress はトークン方式だとサーバーに設定ファイルがないので、
+> `journalctl -u cloudflared | grep "Updated to new configuration"` で読む。
