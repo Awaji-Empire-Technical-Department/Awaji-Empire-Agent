@@ -21,6 +21,7 @@ from services.lounge_service import LoungeService
 from services.bridge_client import BridgeUnavailableError
 from services.survey_service import SurveyService
 from services.log_service import LogService
+from telemetry import setup_telemetry
 
 ADMIN_USER_ID = os.getenv("ADMIN_USER_ID", "")
 
@@ -38,6 +39,9 @@ class Config:
 
 app = Quart(__name__, static_folder='static', static_url_path='/static')
 app.secret_key = Config.SECRET_KEY
+
+# トレースの送信（OTEL_EXPORTER_OTLP_ENDPOINT が無ければ何もしない。ADR-036）
+setup_telemetry(app)
 
 # Blueprintの登録
 app.register_blueprint(survey_bp)

@@ -5,7 +5,12 @@
 
 ## [Unreleased]
 
-リポジトリ監査に基づく不要ファイルの削除と、Bot トークン取得経路の統一（ADR-031）。Webapp の認証強化と Bridge の非 root 化（ADR-032）。dashboard を nginx 経由に戻し、Quart をループバックだけで待ち受ける（LESSON-009）。
+リポジトリ監査に基づく不要ファイルの削除と、Bot トークン取得経路の統一（ADR-031）。Webapp の認証強化と Bridge の非 root 化（ADR-032）。dashboard を nginx 経由に戻し、Quart をループバックだけで待ち受ける（LESSON-009）。webapp と database_bridge の OpenTelemetry によるトレース（ADR-036）。
+
+### Added
+
+- **webapp → database_bridge のトレース**（ADR-036）: webapp（Quart の ASGI ミドルウェアと httpx）と bridge（axum の `TraceLayer`）を OpenTelemetry で計装し、`traceparent` で 1 本のトレースにつなぐ。OTLP/HTTP で送る。`OTEL_EXPORTER_OTLP_ENDPOINT` が設定されていなければ何もしない（設定するまで本番の挙動は変わらない）
+- 依存: Python に `opentelemetry-sdk`・`opentelemetry-exporter-otlp-proto-http`・`opentelemetry-instrumentation-asgi`・`opentelemetry-instrumentation-httpx`、Rust に `opentelemetry`・`opentelemetry_sdk`・`opentelemetry-otlp`・`opentelemetry-http`・`tracing-opentelemetry`
 
 ### Security
 
@@ -14,6 +19,7 @@
 - **不要な CORS 許可**: `cors(app, allow_origin="*")` と `quart-cors` 依存を削除
 - **`database_bridge.service` を root で実行していた**: `User=devuser` に変更（デプロイ時はテスト環境で先に起動確認すること）
 - **Quart が `0.0.0.0:5000` で待ち受けていた**: LAN から nginx を通さずに届いていた。待ち受けを `WEBAPP_HOST`（既定 `127.0.0.1`）にし、Docker では `docker-compose.yml` で `0.0.0.0` を渡す（#146）
+- **トレースに URL の秘密を残さない**（ADR-036）: `/confirm/<token>` の token や `/callback` の OAuth `code` を含むスパンの属性を `[redacted]` に置き換え、スパン名はルートのテンプレートにする
 
 ### Fixed
 
