@@ -513,7 +513,9 @@ Grafana のダッシュボードの値が途切れていない（Proxmox・ア�
 
 ## 9.（段階 3・概要）アプリを計装する
 
-ここからはコードの変更になるので、**別の ADR を書いてから**やる。考えておくことだけ書く。
+ここからはコードの変更になるので、**別の ADR を書いてから**やる。
+
+**webapp と bridge のトレースは [ADR-036](../adr/031-040/036-opentelemetry-app-tracing.md) で実装した**（本番未投入）。有効にするには、アプリ層ゲストに Collector（手順 7）を入れ、`otlp` receiver を `127.0.0.1:4318` で足してから、`discord_bot/.env` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` を書いて webapp と bridge を再起動する。以下は、実装の前に考えたこと。
 
 - **対象**: `discord_bot/webapp.py`（Quart）、`bot.py`（discord.py）、`database_bridge`（Rust）。webapp → bridge → MariaDB という 1 回のリクエストの流れを、1 本のトレースとしてつなげて見られるようになる。INC-001 のような 502 のときに、どこで止まったかを時刻つきで追える。
 - **Python**: OpenTelemetry の Python SDK と、ASGI 向けの自動計装がある【要確認: Quart と hypercorn の組み合わせで使えるか、依存を増やしてよいか】。
