@@ -5,7 +5,7 @@
 
 ## [Unreleased]
 
-リポジトリ監査に基づく不要ファイルの削除と、Bot トークン取得経路の統一（ADR-031）。Webapp の認証強化と Bridge の非 root 化（ADR-032）。
+リポジトリ監査に基づく不要ファイルの削除と、Bot トークン取得経路の統一（ADR-031）。Webapp の認証強化と Bridge の非 root 化（ADR-032）。dashboard を nginx 経由に戻し、Quart をループバックだけで待ち受ける（LESSON-009）。
 
 ### Security
 
@@ -13,10 +13,13 @@
 - **WebSocket の未認証接続**: `/ws/hyouibana` を未ログインなら 401 で拒否
 - **不要な CORS 許可**: `cors(app, allow_origin="*")` と `quart-cors` 依存を削除
 - **`database_bridge.service` を root で実行していた**: `User=devuser` に変更（デプロイ時はテスト環境で先に起動確認すること）
+- **Quart が `0.0.0.0:5000` で待ち受けていた**: LAN から nginx を通さずに届いていた。待ち受けを `WEBAPP_HOST`（既定 `127.0.0.1`）にし、Docker では `docker-compose.yml` で `0.0.0.0` を渡す（#146）
 
 ### Fixed
 
 - **大会・称号のロール操作が動かない問題**: `routes/lobby.py`・`routes/tournament.py` が廃止済みの `token.txt` のみからトークンを読んでおり、`.env` 運用ではロール付与/削除が無言でスキップされていた（ADR-023 の移行漏れ・LESSON-008 と同型）。`DISCORD_TOKEN` から読むように修正
+- **`infra/nginx-awaji.conf` が本番で効いていなかった問題**: nginx.org 版の nginx.conf は `conf.d/*.conf` しか読まず、sites-enabled 前提の設定は読まれていなかった。Cloudflare Tunnel も `:5000` 直で、/static/ の配信や /ws/ のタイムアウト延長が使われていなかった。有効化手順を `conf.d/awaji-empire.conf` へのシンボリックリンクに改めた（#146、ADR-033、LESSON-009）
+- **`scripts/deploy.sh` の nginx 手順が効かない問題**: sites-available へのコピーと sites-enabled のリンクをやめ、`conf.d/awaji-empire.conf` → `infra/nginx-awaji.conf` のシンボリックリンクを作るようにした（#147）
 - **`.env.example` のギルド ID キー誤り**: `GUILD_ID` → `DISCORD_GUILD_ID`（コードが読むキー）。例のとおりに設定するとダッシュボードのギルドメンバー判定が無効になっていた。`DISCORD_REDIRECT_URI` の Markdown 記法混入も修正
 
 ### Removed
