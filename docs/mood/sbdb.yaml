@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://watanabe-kf1983.github.io/another-mood/schemas/1/manifest-schema.yaml
+
+sbdb_version: 1
+title: Awaji Empire Agent ドキュメント一覧
+tools:
+  another-mood:
+    minimum_version: 1.2.0

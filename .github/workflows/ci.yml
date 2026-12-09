@@ -36,3 +36,24 @@ jobs:
         with:
           workspaces: database_bridge
       - run: cargo test --locked
+
+  docs:
+    name: Docs (mood build)
+    # 一覧の生成し忘れはデプロイを止める理由にならないので、CD から呼ばれたときは動かさない
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv tool install another-mood==1.2.0
+      - run: scripts/build-docs.sh
+      - name: Check generated READMEs are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            echo "::error::一覧（README）が docs/mood/ と合っていません。scripts/build-docs.sh を実行してコミットしてください。"
+            exit 1
+          fi

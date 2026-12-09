@@ -33,3 +33,6 @@ test_result.txt
 
 # --- Claude ---
 .claude/
+
+# Another Mood の既定出力（scripts/build-docs.sh は使わない）
+.another-mood/

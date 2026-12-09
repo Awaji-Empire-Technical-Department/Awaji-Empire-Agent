@@ -2,6 +2,8 @@
 
 各コア機能の詳細仕様をまとめたディレクトリです。
 
+> この一覧は `docs/mood/contents/features.yaml` から `scripts/build-docs.sh` で生成しています。直接編集しないでください。
+
 | ドキュメント | 概要 |
 | :--- | :--- |
 | [FEATURE_MASS_MUTE.md](./FEATURE_MASS_MUTE.md) | 通知マスミュート（権限自動管理） |
