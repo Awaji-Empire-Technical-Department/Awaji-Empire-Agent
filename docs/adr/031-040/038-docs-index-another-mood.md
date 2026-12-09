@@ -31,8 +31,9 @@ Issue #152。ADR と機能仕様の一覧は、各ファイルのメタデータ
    - `definition/templates/`: `index.md`（`docs/adr/README.md`）、`adr_block.md`（各ディレクトリの README）、`features.md`（`docs/features/README.md`）。
 2. `scripts/build-docs.sh` で `mood build --strict` を一時ディレクトリに出力し、各 README に書き戻す。
 3. ADR 本文と機能仕様の本文は対象外。一覧だけを生成する。
-4. 一覧の値は ADR 本文に揃えた。ただし ADR-013・029 のステータスは本文の欄に Markdown のリンクを含むため、一覧の表記を残した。
-5. 既存データの抜き出しは Antigravity（Gemini 4 Neon）が行い、Claude Code がスキーマ・テンプレート・スクリプトを書いて差分を確認した。
+4. CI（`.github/workflows/ci.yml`）に `docs` ジョブを足す。PR で `scripts/build-docs.sh` を実行し、README に差分が出たら失敗させる。
+5. 一覧の値は ADR 本文に揃えた。ただし ADR-013・029 のステータスは本文の欄に Markdown のリンクを含むため、一覧の表記を残した。
+6. 既存データの抜き出しは Antigravity（Gemini 4 Neon）が行い、Claude Code がスキーマ・テンプレート・スクリプトを書いて差分を確認した。
 
 ### 理由
 
@@ -76,11 +77,31 @@ cp -r "$STAGE/docs/." docs/
 - `default("—")`: ADR-009・010・011・014 は本文に作成日が無い。今までの一覧と同じく「—」を出す。
 - ADR ごとの概要は持たず、ブロック単位の Markdown（`summary`）にした。001-010 などの概要は「ADR-001〜004」のようにまとめて書いてあり、ADR ごとに分けると中身を書き換えることになる。
 
+CI の `docs` ジョブは次のとおり。
+
+```yaml
+  docs:
+    name: Docs (mood build)
+    if: github.event_name == 'pull_request'
+    ...
+      - run: uv tool install another-mood==1.2.0
+      - run: scripts/build-docs.sh
+      - name: Check generated READMEs are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+```
+
+- `if: github.event_name == 'pull_request'`: `ci.yml` は CD（`deploy.yml`）からも `workflow_call` で呼ばれる。master に入るものは PR で検査済みなので、デプロイの前にもう一度動かす意味が無い。一覧の生成し忘れでデプロイが止まることも避ける。
+- `another-mood==1.2.0` で固定: `mood` の新しい版で出力の書式が変わると、YAML を触っていない PR まで失敗する。上げるときは `sbdb.yaml` の `minimum_version` と一緒に上げ、README を作り直す。
+- `git diff --exit-code` ではなく `git status --porcelain`: 新しいブロック（`041-050/`）の README は未追跡ファイルとして出るので、`git diff` では見えない。
+- スクリプト自体の検査（YAML の書き忘れ・リンク切れ）は、`scripts/build-docs.sh` の終了コードでそのまま CI を失敗させる。
+
 ## 選択肢 (Alternatives Considered)
 
 | 案 | 採らなかった理由 |
 |----|----------------|
 | ADR 本文の冒頭を読んで一覧を作る自前スクリプト | 本文の書式（ステータスの欄、題の書き方）が ADR ごとに揃っておらず、パーサーが例外だらけになる。データを YAML に出す方が、食い違いが目に見える |
+| CI が README を作り直してコミットする | PR のブランチに bot がコミットを積むと、手元のブランチと食い違う。書き込み権限のトークンも要る |
 | `mood build` の出力（`.another-mood/`）をそのまま公開し、README は消す | GitHub 上で `docs/adr/` を開いたときに一覧が見えなくなる |
 | ADR 本文も Another Mood の prose として `docs/mood/contents/` に移す | 全 ADR のパスとリンクが変わる。今回の目的（一覧の食い違いをなくす）には要らない |
 
@@ -96,7 +117,7 @@ cp -r "$STAGE/docs/." docs/
 
 - ADR を書く人は `mood`（Python 3.12 以上）を入れる必要がある。
 - README を直接編集しても、次に `scripts/build-docs.sh` を実行すると上書きされる。README 冒頭の運用ルールに書いた。
-- YAML と ADR 本文の題・ステータスは、まだ二重に持っている。本文を直したら YAML も直す必要がある。CI で一覧の生成し忘れを検査する仕組みは無い。
+- YAML と ADR 本文の題・ステータスは、まだ二重に持っている。本文を直したら YAML も直す必要がある。CI が見るのは「YAML と README が合っているか」だけで、YAML と ADR 本文の食い違いは検査しない。
 - `docs/adr/README.md` の「最終更新」の行を消した。生成のたびに日付を手で直す運用と合わないため。履歴は git で見る。
 
 ## 検証
@@ -131,7 +152,7 @@ exit=1
 - 生成前後の README の差分を 1 行ずつ確認した（変わったのは上の背景に挙げた題・ステータス・ADR-028 と、運用ルールの文だけ）。ADR-028 の概要は本文の決定事項と照らした。
   Verified-by: Claude Opus 5.5 (AI agent), 2026-12-09
 
-- 生成した一覧の全 38 件と機能仕様 8 件を、ADR 本文・ファイル名と照らした。題とファイル名は全件一致。ステータスは ADR-013・029 以外の 36 件が一致（2 件は決定事項 4 のとおり）。日付は ADR-005 だけ本文が「2026-02-25（更新: 2026-02-25）」で、一覧は作成日だけ。
+- 生成した一覧の全 38 件と機能仕様 8 件を、ADR 本文・ファイル名と照らした。題とファイル名は全件一致。ステータスは ADR-013・029 以外の 36 件が一致（2 件は決定事項 5 のとおり）。日付は ADR-005 だけ本文が「2026-02-25（更新: 2026-02-25）」で、一覧は作成日だけ。
   Verified-by: Antigravity (Gemini 4 Neon, AI agent), 2026-12-09
 
 Reviewed-by: Claude Opus 5.5（ecc:code-reviewer）。書き戻しが途中で止まる問題と、YAML の書き忘れが黙って消える問題の指摘を受けて、上の検査を足した。
