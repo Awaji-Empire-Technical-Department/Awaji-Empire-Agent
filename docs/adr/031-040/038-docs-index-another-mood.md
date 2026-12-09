@@ -31,7 +31,7 @@ Issue #152。ADR と機能仕様の一覧は、各ファイルのメタデータ
    - `definition/templates/`: `index.md`（`docs/adr/README.md`）、`adr_block.md`（各ディレクトリの README）、`features.md`（`docs/features/README.md`）。
 2. `scripts/build-docs.sh` で `mood build --strict` を一時ディレクトリに出力し、各 README に書き戻す。
 3. ADR 本文と機能仕様の本文は対象外。一覧だけを生成する。
-4. CI（`.github/workflows/ci.yml`）に `docs` ジョブを足す。PR で `scripts/build-docs.sh` を実行し、README に差分が出たら失敗させる。
+4. CI（`.github/workflows/ci.yml`）に `docs` ジョブを足す。PR で `scripts/build-docs.sh` を実行し、README に差分が出たら失敗させる。master の Ruleset「Master」の必須チェックに `Docs (mood build)` を足し、通らない PR はマージできないようにする。
 5. 一覧の値は ADR 本文に揃えた。ただし ADR-013・029 のステータスは本文の欄に Markdown のリンクを含むため、一覧の表記を残した。
 6. 既存データの抜き出しは Antigravity（Gemini 4 Neon）が行い、Claude Code がスキーマ・テンプレート・スクリプトを書いて差分を確認した。
 
@@ -95,6 +95,7 @@ CI の `docs` ジョブは次のとおり。
 - `another-mood==1.2.0` で固定: `mood` の新しい版で出力の書式が変わると、YAML を触っていない PR まで失敗する。上げるときは `sbdb.yaml` の `minimum_version` と一緒に上げ、README を作り直す。
 - `git diff --exit-code` ではなく `git status --porcelain`: 新しいブロック（`041-050/`）の README は未追跡ファイルとして出るので、`git diff` では見えない。
 - スクリプト自体の検査（YAML の書き忘れ・リンク切れ）は、`scripts/build-docs.sh` の終了コードでそのまま CI を失敗させる。
+- 必須チェックにする: 一覧が古くても Bot の動作には影響しない。ただ、マージを通すと一覧と本文の食い違いがまた溜まり、後から気付いて直す手間が今回のように大きくなる。保守のために、マージの時点で止める。
 
 ## 選択肢 (Alternatives Considered)
 
@@ -156,6 +157,22 @@ exit=1
   Verified-by: Antigravity (Gemini 4 Neon, AI agent), 2026-12-09
 
 Reviewed-by: Claude Opus 5.5（ecc:code-reviewer）。書き戻しが途中で止まる問題と、YAML の書き忘れが黙って消える問題の指摘を受けて、上の検査を足した。
+
+- **Operation:** Ruleset「Master」（id 12949665）の必須チェックに `Docs (mood build)` を追加
+  **Intent:** 必須チェックが `Python (pytest)`・`Rust (cargo test)`・`Docs (mood build)` の 3 つになり、他のルールは変わらない
+  **Target:** GitHub リポジトリ設定（master の Ruleset）
+  **Run by:** Claude Opus 5.5 (AI agent), 2026-12-09
+
+  変更前の設定を取得し、`required_status_checks` に 1 件足しただけであることを差分で確かめてから送った。
+
+  ```
+  $ gh api -X PUT repos/Awaji-Empire-Technical-Department/Awaji-Empire-Agent/rulesets/12949665 --input ruleset-after.json -q '.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'
+  Python (pytest)
+  Rust (cargo test)
+  Docs (mood build)
+  ```
+
+  Verified-by: Claude Opus 5.5 (AI agent), 2026-12-09 — 返ってきた Ruleset で必須チェックが上の 3 つになっていることを確認した。戻すときは `Docs (mood build)` の行を消して同じ API で送る。
 
 **検証していないもの**
 
