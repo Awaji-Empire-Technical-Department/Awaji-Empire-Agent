@@ -1,0 +1,25 @@
+features:
+  mass_mute:
+    file: FEATURE_MASS_MUTE.md
+    summary: 通知マスミュート（権限自動管理）
+  survey:
+    file: FEATURE_SURVEY.md
+    summary: 内製アンケート + イベント管理システム
+  voice_keeper:
+    file: FEATURE_VOICE_KEEPER.md
+    summary: 寝落ち切断（VC 自動 Kick・集計）
+  lobby:
+    file: FEATURE_LOBBY.md
+    summary: セキュアロビー（東方憑依華専用・Cloudflare WARP）
+  stream_comment_reset:
+    file: FEATURE_STREAM_COMMENT_RESET.md
+    summary: 配信コメントリセット（月次自動リセット）
+  general_tournament:
+    file: FEATURE_GENERAL_TOURNAMENT.md
+    summary: 汎用ゲーム大会システム
+  lounge:
+    file: FEATURE_LOUNGE.md
+    summary: ラウンジ機能（MMR ベースの常設対戦）
+  filter:
+    file: FEATURE_FILTER.md
+    summary: メッセージフィルタ（廃止済み / Phase 2）

@@ -9,10 +9,11 @@
 | [ADR-031](031-remove-token-txt-and-unused-files.md) | token.txt フォールバックの全廃と不要ファイルの削除 | 採用 | 2026-11-01 |
 | [ADR-032](032-webapp-oauth-state-ws-auth-cors-bridge-user.md) | Webapp の OAuth state 検証・WebSocket 認証・CORS 撤去と database_bridge の非 root 化 | 採用 | 2026-11-01 |
 | [ADR-033](033-production-nginx-update-1-30.md) | 本番 VM の nginx 更新（nginx 1.30.x の脆弱性修正への追随） | 採用 | 2026-11-19 |
-| [ADR-034](034-zabbix-monitoring-introduction.md) | Zabbix による監視基盤の導入（構成・DB・公開方法） | 提案中 | 2026-11-05 |
-| [ADR-035](035-opentelemetry-introduction.md) | OpenTelemetry の導入（Zabbix 8.0 と並行し、役割を分ける） | 提案中 | 2026-11-06 |
-| [ADR-036](036-opentelemetry-app-tracing.md) | webapp と database_bridge を OpenTelemetry で計装する（トレース） | 提案中 | 2026-12-06 |
+| [ADR-034](034-zabbix-monitoring-introduction.md) | Zabbix による監視基盤の導入（構成・DB・公開方法） | 提案中（下書き。導入前） | 2026-11-05 |
+| [ADR-035](035-opentelemetry-introduction.md) | OpenTelemetry の導入（Zabbix 8.0 と並行し、役割を分ける） | 提案中（下書き。導入前） | 2026-11-06 |
+| [ADR-036](036-opentelemetry-app-tracing.md) | webapp と database_bridge を OpenTelemetry で計装する（トレース） | 提案中（実装済み・本番未投入） | 2026-12-06 |
 | [ADR-037](037-ci-cd-split.md) | CI/CD を分ける（PR で CI、マージで CD） | 提案中 | 2026-12-06 |
+| [ADR-038](038-docs-index-another-mood.md) | ADR・機能仕様の一覧を Another Mood で生成する | 提案中 | 2026-12-09 |
 
 ## 概要
 
@@ -23,3 +24,4 @@
 - **ADR-035**（下書き）: Zabbix を置き換えず、OpenTelemetry を並行して入れる。専用の非特権 LXC にコア版 OTel Collector と Prometheus 2.45 を置き、Proxmox VE 9 の Metric Server（OpenTelemetry）から送る（段階 1）。アプリ層ゲストの Collector（段階 2）、アプリの計装・Zabbix 8.0 の APM は後の段階。
 - **ADR-036**（下書き）: 段階 3 の一部。webapp（Quart）と database_bridge（axum）をトレースで計装し、`traceparent` で 1 本のトレースにつなぐ。`OTEL_EXPORTER_OTLP_ENDPOINT` が無ければ何もしない。URL の token・OAuth の code はスパンに残さない。保存先と Bot の計装は未定。
 - **ADR-037**（下書き）: 形骸化していた `python-package.yml` を削除し、PR で Python（pytest）と Rust（cargo test）を回す `ci.yml` を作る。`deploy.yml`（CD）は `ci.yml` を呼んで、テストが通ったときだけデプロイする。
+- **ADR-038**（下書き）: ADR・機能仕様の一覧（各 README）を、Another Mood で `docs/mood/` の YAML から生成する。`scripts/build-docs.sh` で書き戻す。ADR 本文と食い違っていた題・ステータスと、抜けていた ADR-028 を直した。

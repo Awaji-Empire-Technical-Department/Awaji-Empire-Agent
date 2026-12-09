@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://watanabe-kf1983.github.io/another-mood/schemas/1/schema-schema.yaml
+
+type: object
+additionalProperties: false
+properties:
+  adr_blocks:
+    type: object
+    description: ADR の 10 件ごとのディレクトリ。キーはディレクトリ名（例 "031-040"）。
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          description: ディレクトリ README の見出しに続く題（例 "保守・セキュリティ整備"）。
+        intro:
+          type: string
+          description: README 冒頭の説明文。
+        overview:
+          type: string
+          description: docs/adr/README.md のディレクトリ別インデックスに載せる概要。
+        summary:
+          type: string
+          description: README の「## 概要」の箇条書き（Markdown そのまま）。
+        adrs:
+          type: object
+          description: このディレクトリの ADR。キーは 3 桁の番号（例 "037"）。
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            properties:
+              title: { type: string, description: ADR の題（"ADR-037:" は除く）。 }
+              status: { type: string, description: ADR 本文のステータス表記そのまま（例 "提案中"）。 }
+              date: { type: string, description: 作成日（YYYY-MM-DD）。無ければ書かない（一覧では "—"）。 }
+              file: { type: string, description: ディレクトリ内のファイル名。 }
+            required: [title, status, file]
+      required: [title, intro, overview, summary, adrs]
+  features:
+    type: object
+    description: docs/features の機能仕様。キーは小文字スネークケース（例 mass_mute）。並び順は README の表の順。
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      properties:
+        file: { type: string, description: docs/features 内のファイル名。 }
+        summary: { type: string, description: 一覧表の概要欄（Markdown）。 }
+      required: [file, summary]
