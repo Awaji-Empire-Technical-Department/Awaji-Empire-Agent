@@ -133,7 +133,7 @@ class StreamCommentResetCog(commands.Cog):
         if before.channel is None and after.channel is not None:
             self._cancel_lock_task()
             await StreamCommentResetLogic.set_comment_lock(
-                member.guild, locked=False, reason="ホストが VC に入室",
+                member.guild, locked=False, reason="ホストが VC に入室", force=True,
             )
             return
 
@@ -152,15 +152,10 @@ class StreamCommentResetCog(commands.Cog):
     @commands.Cog.listener()
     async def on_ready(self):
         """起動・再接続時にロック状態をホストの在室に合わせる（停止中の取りこぼし対策）。"""
-        if TARGET_USER_ID == 0:
-            return  # 未設定なら自動開閉しない（永久にロックされるのを防ぐ）
         guild = self.bot.get_guild(GUILD_ID)
         if guild is None:
             return
-        in_vc = StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID)
-        await StreamCommentResetLogic.set_comment_lock(
-            guild, locked=not in_vc, reason="Bot 起動時の同期",
-        )
+        await self._sync_lock(guild, reason="Bot 起動時の同期")
 
     # ================================================================
     # スラッシュコマンド
@@ -199,7 +194,9 @@ class StreamCommentResetCog(commands.Cog):
             if channel is None:
                 await interaction.followup.send("❌ 対象チャンネルが見つかりません。", ephemeral=True)
                 return
-            overwrites = StreamCommentResetLogic.build_overwrites(guild)
+            overwrites = StreamCommentResetLogic.build_overwrites(
+                guild, unlocked=StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID),
+            )
             preview = "\n".join(
                 f"- {target.name}: allow={ow.pair()[0].value}, deny={ow.pair()[1].value}"
                 for target, ow in overwrites.items()
@@ -220,6 +217,7 @@ class StreamCommentResetCog(commands.Cog):
         )
         if success:
             self._last_reset_month = datetime.now(JST).month
+            await self._sync_lock(guild, reason="リセット後の同期")
             await interaction.followup.send(
                 "✅ リセットを実行しました。`#bot-log` を確認してください。",
                 ephemeral=True,
@@ -249,7 +247,7 @@ class StreamCommentResetCog(commands.Cog):
         self._cancel_lock_task()
         locked = action == "close"
         ok = await StreamCommentResetLogic.set_comment_lock(
-            guild, locked=locked, reason=f"手動操作 by {interaction.user}",
+            guild, locked=locked, reason=f"手動操作 by {interaction.user}", force=True,
         )
         if ok:
             state = "ロックしました" if locked else "書き込み可にしました"
@@ -311,6 +309,18 @@ class StreamCommentResetCog(commands.Cog):
         )
         if success:
             self._last_reset_month = now.month
+            await self._sync_lock(guild, reason="リセット後の同期")
+
+    async def _sync_lock(self, guild: discord.Guild, reason: str) -> None:
+        """ロック状態をホストの在室に合わせる。
+
+        リセット中（旧チャンネル削除〜新チャンネル作成）に入室すると入室側のロック解除が
+        チャンネルを見つけられず空振りするため、リセット後にもう一度合わせる。
+        """
+        if TARGET_USER_ID == 0:
+            return  # 未設定なら自動開閉しない（永久にロックされるのを防ぐ）
+        in_vc = StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID)
+        await StreamCommentResetLogic.set_comment_lock(guild, locked=not in_vc, reason=reason)
 
     def _cancel_lock_task(self) -> None:
         if self._lock_task is not None and not self._lock_task.done():

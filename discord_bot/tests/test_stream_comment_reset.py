@@ -96,9 +96,6 @@ class TestCogLoad(IsolatedAsyncioTestCase):
         self.assertIsNone(cog._last_reset_month)
 
 
-if __name__ == '__main__':
-    import unittest
-    unittest.main()
 
 
 def _guild_with_channel(send_messages):
@@ -160,6 +157,19 @@ class TestSetCommentLock(IsolatedAsyncioTestCase):
         self.assertTrue(ok)
         mock_set.assert_not_awaited()
 
+    async def test_force_writes_even_if_cache_says_same_state(self):
+        """入室・手動操作はキャッシュが古くても必ず書く（書き込み途中の入室で開け損ねない）。"""
+        guild, _ = _guild_with_channel(True)
+        with patch(
+            "cogs.stream_comment_reset.logic.StreamCommentResetService.set_everyone_overwrite",
+            new=AsyncMock(return_value=True),
+        ) as mock_set, patch(
+            "cogs.stream_comment_reset.logic.StreamCommentResetService.send_admin_report",
+            new=AsyncMock(return_value=True),
+        ):
+            await StreamCommentResetLogic.set_comment_lock(guild, locked=False, reason="t", force=True)
+        mock_set.assert_awaited_once()
+
     async def test_unlocks(self):
         ok, mock_set = await self._run(current=False, locked=False)
         self.assertIs(mock_set.await_args.args[1].send_messages, True)
@@ -195,6 +205,7 @@ class TestVoiceStateLock(IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertTrue(pending.cancelled())
         self.assertFalse(mock_lock.await_args.kwargs["locked"])
+        self.assertTrue(mock_lock.await_args.kwargs["force"])
 
     async def test_leave_locks_after_delay_if_host_still_away(self):
         with patch("cogs.stream_comment_reset.cog.STREAM_LOCK_DELAY_SECONDS", 0), patch(
@@ -220,3 +231,58 @@ class TestVoiceStateLock(IsolatedAsyncioTestCase):
             await self.cog.on_voice_state_update(self.member, self._state(True), self._state(False))
             await self.cog._lock_task
         mock_lock.assert_not_awaited()
+
+
+class TestSyncLock(IsolatedAsyncioTestCase):
+    """on_ready・リセット後の同期"""
+
+    async def asyncSetUp(self):
+        bot = MagicMock()
+        bot.wait_until_ready = AsyncMock()
+        self.cog = StreamCommentResetCog(bot=bot)
+        self.addCleanup(self.cog.fallback_reset.cancel)
+
+    async def _on_ready(self, target_id, in_vc):
+        with patch("cogs.stream_comment_reset.cog.TARGET_USER_ID", target_id), patch(
+            "cogs.stream_comment_reset.cog.StreamCommentResetLogic.is_host_in_vc",
+            return_value=in_vc,
+        ), patch(
+            "cogs.stream_comment_reset.cog.StreamCommentResetLogic.set_comment_lock",
+            new=AsyncMock(return_value=True),
+        ) as mock_lock:
+            await self.cog.on_ready()
+        return mock_lock
+
+    async def test_locks_when_host_away(self):
+        mock_lock = await self._on_ready(42, in_vc=False)
+        self.assertTrue(mock_lock.await_args.kwargs["locked"])
+
+    async def test_unlocks_when_host_in_vc(self):
+        mock_lock = await self._on_ready(42, in_vc=True)
+        self.assertFalse(mock_lock.await_args.kwargs["locked"])
+
+    async def test_skips_when_target_unset(self):
+        """TARGET_USER_ID 未設定で永久ロックしない。"""
+        mock_lock = await self._on_ready(0, in_vc=False)
+        mock_lock.assert_not_awaited()
+
+    async def test_resyncs_after_reset(self):
+        """リセット中の入室で開け損ねないよう、リセット成功後に在室へ合わせ直す。"""
+        with patch("cogs.stream_comment_reset.cog.TARGET_USER_ID", 42), patch(
+            "cogs.stream_comment_reset.cog.StreamCommentResetLogic.is_host_in_vc",
+            side_effect=[False, True],  # リセット開始時は不在、終了時は在室
+        ), patch(
+            "cogs.stream_comment_reset.cog.StreamCommentResetLogic.execute_reset",
+            new=AsyncMock(return_value=(True, "ok")),
+        ) as mock_reset, patch(
+            "cogs.stream_comment_reset.cog.StreamCommentResetLogic.set_comment_lock",
+            new=AsyncMock(return_value=True),
+        ) as mock_lock:
+            await self.cog._try_monthly_reset(triggered_by="t", force=True)
+        self.assertFalse(mock_reset.await_args.kwargs["unlocked"])
+        self.assertFalse(mock_lock.await_args.kwargs["locked"])
+
+
+if __name__ == '__main__':
+    import unittest
+    unittest.main()

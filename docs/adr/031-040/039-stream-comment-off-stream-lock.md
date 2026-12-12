@@ -25,7 +25,7 @@ Issue では Self Heal（`stream_comment_reset` の `on_guild_channel_update`）
 1. `TARGET_USER_ID`（配信者）が VC に入ったら、`#配信コメント` の `@everyone` の `send_messages` を許可する。VC は区別しない。サーバーにある VC は配信用だけなので、区別してもしなくても同じになる。
 2. 配信者が VC から出たら `STREAM_LOCK_DELAY_SECONDS`（既定 300 秒）待つ。それでも戻っていなければ `send_messages` を拒否する。
 3. `/stream_comments action:open|close` で手動で開け閉めできる（`管理者` ロールのみ）。退室後に自動ロックを待っている最中なら、その待ちは取り消す。
-4. Bot の `on_ready`（起動時・再接続時）で、ロック状態を配信者の在室に合わせる。
+4. Bot の `on_ready`（起動時・再接続時）と月次リセットの後に、ロック状態を配信者の在室に合わせる。`TARGET_USER_ID` が未設定なら合わせない。
 5. `CHANNEL_OVERWRITES_SPEC` の `@everyone` は `send_messages` を既定で拒否にする。月次リセットで作り直すときに配信中なら、許可した状態で作る。
 6. `mass_mute` の `SEND_OK_OVERWRITE` から `send_messages` を外す（None = 関知しない）。`PermissionService` の書き込みは、現在の overwrite に、期待値のうち None でない権限だけを重ねる形に変える。
 7. ロックを切り替えたら `#bot-log` に報告する。
@@ -60,6 +60,13 @@ overwrite.send_messages = not locked
 - `is` で比べるので、`None`（未設定で継承）は「ロック済み」にも「解除済み」にも当たらない。導入直後のチャンネル（今の overwrite が `True`、またはカテゴリから継承）も確実にロックできる。
 - 同じ状態なら API を呼ばず、`#bot-log` にも報告しない。配信者が VC 間を移ったり、`on_ready` が再接続のたびに来たりしても、報告が流れ続けない。
 - `overwrites_for` で今の overwrite を取り、`send_messages` だけを変える。`view_channel` や、`mass_mute` が付ける `mention_everyone=False` などは残る。
+- 入室時と `/stream_comments` では `force=True` を渡し、同じ状態に見えても必ず書き込む。理由は次の流れが起きうるため（レビューでの指摘）。
+  1. 猶予が切れて `_lock_after_delay` がロックを書き込んでいる最中に、配信者が入室する。
+  2. 入室処理がタスクを cancel しても、Discord 側ではロックが適用されうる。
+  3. このときキャッシュはまだ `send_messages=True` のままなので、「すでに開いている」と判断して何も書かない。
+  4. 結果として、配信中なのにロックが残る。
+
+  自動の退室ロックと `on_ready` には `force` を渡さない。報告が流れ続けないようにするため。
 
 ### mass_mute とぶつからないようにする
 
@@ -95,6 +102,8 @@ async def on_ready(self):
 - 退室後の待ちはメモリ上のタスクなので、その最中に Bot が再起動すると消える。起動時の同期で、閉じ忘れを拾う。
 - `cog_load` でなく `on_ready` にしたのは、`cog_load` はログイン前に呼ばれ、ギルドとメンバーの状態がまだ無いため。
 - 手動で開けたあとに Bot が再起動すると、在室に合わせて閉じる。安全側に倒した。
+- 月次リセットの後にも同じ同期（`_sync_lock`）を呼ぶ。`execute_reset(unlocked=...)` の値は削除の前に一度決まるだけなので、旧チャンネルの削除から新チャンネルの作成までの間に配信者が入室すると、入室側の解除はチャンネルが見つからず空振りし、新チャンネルはロックされたままになる。
+- `TARGET_USER_ID == 0` の判定は `_sync_lock` に置く。未設定の環境で `is_host_in_vc` が常に False を返し、チャンネルが二度と開かなくなるのを防ぐ。
 
 ## 選択肢 (Alternatives Considered)
 
@@ -115,10 +124,12 @@ async def on_ready(self):
 
 ### ネガティブ・トレードオフ
 
-- ロックの状態は Discord の overwrite だけで持つ。DB には記録しない。手動で開けても、Bot の再起動や配信者の入退室で上書きされる。
+- ロックの状態は Discord の overwrite だけで持つ。DB には記録しない。手動で開けても、Bot の再起動、配信者の入退室、月次リセット（チャンネルを作り直すので overwrite も消える）で上書きされる。
 - 配信者が VC を出てから最長 5 分間は書き込める。
 - `@everyone` の拒否はロールの overwrite で上書きされる。`send_messages` を許可するロール overwrite が他にあれば、そのロールの人はロック中も書ける（Bot ロールは意図的に許可している）。
 - 配信者が VC にいれば、配信していなくても開く（例: VC で作業しているだけ）。
+- `#配信コメント` 以外の MUTE_ONLY チャンネルでは、`@everyone` の `send_messages` が拒否にされても、`mass_mute` は自動で戻さなくなった。本番の `MUTE_ONLY_CHANNEL_NAMES` が `配信コメント` だけなら影響はない（本番の値は未確認）。
+- `mass_mute` の書き込み（`daily_mute_check` など）とロックの切り替えがほぼ同時に起きると、`mass_mute` がキャッシュ上の古い `send_messages` を書き戻すことがある。`mass_mute` は `send_messages` を指定しないが、重ねる元の現在値が古いため。毎日 1 回の定時チェックと退室後のロックがミリ秒単位で重なる必要があり、起きても次の入退室・`on_ready`・手動操作で直るので、対策はしない。
 
 ## 検証 (Verification)
 
@@ -132,14 +143,16 @@ async def on_ready(self):
     import audioop
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-55 passed, 1 warning in 1.79s
+60 passed, 1 warning in 2.15s
 ```
 
 追加したテスト:
 
 - `TestBuildOverwritesLock`: 既定はロック、`unlocked=True` で許可
 - `TestSetCommentLock`: 開→閉、継承（None）→閉、同じ状態なら書き込まない、閉→開
-- `TestVoiceStateLock`: 入室で開けて待ちを取り消す、退室直後はロックせず猶予後にロック、猶予中に戻ればロックしない
+- `TestSetCommentLock.test_force_writes_even_if_cache_says_same_state`: `force=True` ならキャッシュ上で同じ状態でも書き込む
+- `TestVoiceStateLock`: 入室で開けて（`force=True`）待ちを取り消す、退室直後はロックせず猶予後にロック、猶予中に戻ればロックしない
+- `TestSyncLock`: `on_ready` で不在ならロック・在室なら解除・`TARGET_USER_ID` 未設定なら何もしない、リセット中に入室したらリセット後に解除
 - `TestApplyPermission.test_apply_keeps_unspecified_permissions`: `mass_mute` の適用で `send_messages=False`・`attach_files=False` が残る
 
 ### 未検証

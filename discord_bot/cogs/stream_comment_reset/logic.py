@@ -234,10 +234,14 @@ class StreamCommentResetLogic:
     # ================================================================
 
     @staticmethod
-    async def set_comment_lock(guild: discord.Guild, locked: bool, reason: str) -> bool:
+    async def set_comment_lock(
+        guild: discord.Guild, locked: bool, reason: str, force: bool = False,
+    ) -> bool:
         """#配信コメント の @everyone send_messages を切り替える。
 
         既に目的の状態なら何もしない（ホストの VC 出入りのたびに報告が流れるのを防ぐ）。
+        force=True ならキャッシュ上で同じ状態でも書き込む。ロック書き込みの途中で入室すると
+        キャッシュが古いまま「開いている」と見えるため、入室・手動操作では必ず書く。
         Returns: 目的の状態になっていれば True。
         """
         channel = discord.utils.get(guild.text_channels, name=STREAM_COMMENT_CHANNEL_NAME)
@@ -246,7 +250,7 @@ class StreamCommentResetLogic:
             return False
 
         overwrite = channel.overwrites_for(guild.default_role)
-        if overwrite.send_messages is (not locked):
+        if not force and overwrite.send_messages is (not locked):
             return True
         overwrite.send_messages = not locked
 
