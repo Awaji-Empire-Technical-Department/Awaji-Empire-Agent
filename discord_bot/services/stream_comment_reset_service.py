@@ -134,6 +134,28 @@ class StreamCommentResetService:
             return False
 
     @staticmethod
+    async def set_everyone_overwrite(
+        channel: discord.TextChannel,
+        overwrite: discord.PermissionOverwrite,
+        reason: str,
+    ) -> bool:
+        """@everyone の channel overwrite を設定する（配信外ロック用）。"""
+        try:
+            await channel.set_permissions(
+                channel.guild.default_role, overwrite=overwrite, reason=reason,
+            )
+            return True
+        except discord.Forbidden:
+            logger.warning(
+                "[StreamCommentReset] ロック切替権限なし channel=%s(%s)",
+                channel.name, channel.id,
+            )
+            return False
+        except discord.HTTPException as e:
+            logger.error("[StreamCommentReset] ロック切替失敗: %s", e)
+            return False
+
+    @staticmethod
     async def fix_bot_permissions(
         channel: discord.abc.GuildChannel,
         bot_member: discord.Member,

@@ -14,6 +14,7 @@
 | [ADR-036](036-opentelemetry-app-tracing.md) | webapp と database_bridge を OpenTelemetry で計装する（トレース） | 提案中（実装済み・本番未投入） | 2026-12-06 |
 | [ADR-037](037-ci-cd-split.md) | CI/CD を分ける（PR で CI、マージで CD） | 提案中 | 2026-12-06 |
 | [ADR-038](038-docs-index-another-mood.md) | ADR・機能仕様の一覧を Another Mood で生成する | 提案中 | 2026-12-09 |
+| [ADR-039](039-stream-comment-off-stream-lock.md) | 配信外の | 提案中 | 2026-12-12 |
 
 ## 概要
 
@@ -25,3 +26,4 @@
 - **ADR-036**（下書き）: 段階 3 の一部。webapp（Quart）と database_bridge（axum）をトレースで計装し、`traceparent` で 1 本のトレースにつなぐ。`OTEL_EXPORTER_OTLP_ENDPOINT` が無ければ何もしない。URL の token・OAuth の code はスパンに残さない。保存先と Bot の計装は未定。
 - **ADR-037**（下書き）: 形骸化していた `python-package.yml` を削除し、PR で Python（pytest）と Rust（cargo test）を回す `ci.yml` を作る。`deploy.yml`（CD）は `ci.yml` を呼んで、テストが通ったときだけデプロイする。
 - **ADR-038**（下書き）: ADR・機能仕様の一覧（各 README）を、Another Mood で `docs/mood/` の YAML から生成する。`scripts/build-docs.sh` で書き戻す。ADR 本文と食い違っていた題・ステータスと、抜けていた ADR-028 を直した。
+- **ADR-039**（下書き）: Issue #154 の 1 番。配信者（`TARGET_USER_ID`）が VC にいる間だけ `#配信コメント` に書けるようにし、退室して 5 分たったら自動でロックする。`/stream_comments` で手動開閉。`mass_mute` が `@everyone` の overwrite を丸ごと置き換えてロックを外していたため、`PermissionService` の書き込みを「現在値に期待値を重ねる」形に変えた。

@@ -158,8 +158,9 @@ FALLBACK_HOUR_JST            = 6               # フォールバック cron の�
 VOICE_KEEPER_REPORT_KEYWORD  = "寝落ち"        # このキーワードを含む Bot 自身のメッセージを主トリガーと判定
 
 # 再作成時に設定する channel overwrite の定義
+# @everyone の send_messages は既定で拒否（配信外ロック, ADR-039）。配信中の再作成だけ許可で作る
 CHANNEL_OVERWRITES_SPEC = [
-    {"target": "everyone", "allow": ["view_channel", "send_messages"], "deny": []},
+    {"target": "everyone", "allow": ["view_channel"], "deny": ["send_messages"]},
     {"target": "bot",      "allow": ["view_channel", "send_messages",
                                      "manage_messages", "manage_roles"], "deny": []},
 ]
@@ -185,6 +186,21 @@ BOT_ROLE_NAME=Bot
 | `VOICE_KEEPER_REPORT_KEYWORD` | VoiceKeeper 報告メッセージの検索キーワード | `寝落ち` | △（voice_keeper の仕様に依存） |
 | `ADMIN_ROLE_NAME` | スラッシュコマンド実行権限をもつロール名 | `管理者` | ○ |
 | `BOT_ROLE_NAME` | Bot に付与する overwrite 権限対象のロール名 | `Bot` | ○（環境に応じて） |
+| `STREAM_LOCK_DELAY_SECONDS` | 配信者の退室からロックまでの猶予（秒） | `300` | ○ |
+
+#### 配信外ロック（ADR-039）
+
+`#配信コメント` は配信者（`TARGET_USER_ID`）が VC にいる間だけ書き込める。
+
+| きっかけ | 動作 |
+|---------|------|
+| 配信者が VC に入室 | `@everyone` の `send_messages` を許可。退室後のロック待ちを取り消す |
+| 配信者が VC から退室 | `STREAM_LOCK_DELAY_SECONDS` 後も戻っていなければ拒否 |
+| `/stream_comments action:open\|close`（`管理者` ロール） | 手動で許可・拒否。ロック待ちを取り消す |
+| Bot の `on_ready` | 配信者の在室に合わせる |
+| 月次リセットの再作成 | 配信中なら許可、それ以外は拒否で作る |
+
+状態が変わったときだけ `#bot-log` に報告する。`mass_mute` は `send_messages` を管理しない（`PermissionService.merge_with_current` で現在値に重ねる）。チャンネル説明欄の案内は手で設定する（リセットで `topic` は引き継ぐ）。
 
 #### 主トリガー：Voice Keeper 報告検知
 
