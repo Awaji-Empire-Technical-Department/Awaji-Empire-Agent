@@ -1,9 +1,9 @@
 # 仕様書: #配信コメント チャンネル ツキイチリセット機能
 
 - **ドキュメントID**: FEATURE_STREAM_COMMENT_RESET
-- **バージョン**: 1.6.0
+- **バージョン**: 1.7.0
 - **作成日**: 2026-03-18
-- **更新日**: 2026-05-16
+- **更新日**: 2026-12-12
 - **ステータス**: Implemented
 
 ---
@@ -17,6 +17,8 @@ Discord サーバー「淡路帝国」の `#配信コメント` チャンネル�
 リセットはメッセージ削除ではなく **チャンネル自体の削除→再作成** で行い、チャンネル overwrite（閲覧・送信権限）を正規状態に戻す。
 
 また、チャンネル設定が外部から変更された際に Bot 自身の権限が失われた場合、**Self Heal** によって即座に権限を自己修復する。
+
+あわせて、配信外の `#配信コメント` には書き込めないように **配信外ロック** をかける（ADR-039）。配信者（`TARGET_USER_ID`）が VC にいる間だけ、`@everyone` の `send_messages` を許可する。
 
 ---
 
@@ -35,6 +37,9 @@ Discord サーバー「淡路帝国」の `#配信コメント` チャンネル�
 | FR-08 | **配信中フェールセーフ**: `TARGET_USER_ID` が VC に在席中（配信中）の場合、`/reset_stream_comments`（`dry_run=False`）の実行をブロックし ephemeral でエラーを返す。`dry_run=True` は配信中でも許可する |
 | FR-06 | `on_guild_channel_update` イベントで `#配信コメント` の変更を検知し、Bot 自身の `manage_roles` 権限が channel overwrite から除去されていた場合、即座に自己再付与する（Self Heal） |
 | FR-07 | Self Heal の発動履歴を管理者チャンネルへ通知し、DB に記録する |
+| FR-09 | **配信外ロック**: 配信者（`TARGET_USER_ID`）が VC に入室したら `@everyone` の `send_messages` を許可する。退室後 `STREAM_LOCK_DELAY_SECONDS`（既定 300 秒）たっても戻っていなければ拒否する（ADR-039） |
+| FR-10 | `/stream_comments action:open\|close` で書き込みを手動で開閉できる。`管理者` ロールのみ実行でき、退室後のロック待ちは取り消す |
+| FR-11 | Bot の `on_ready` と月次リセットの後に、ロック状態を配信者の在室に合わせる。`TARGET_USER_ID` が未設定なら合わせない。ロックを切り替えたら `#bot-log` に報告する |
 
 ### 2.2 非機能要件
 
@@ -50,48 +55,29 @@ Discord サーバー「淡路帝国」の `#配信コメント` チャンネル�
 
 ## 3. アーキテクチャ
 
-```
-┌──────────────────────────────────────────────────────┐
-│               discord_bot (Python)                   │
-│                                                      │
-│  ┌───────────────────────────────────────────────┐   │
-│  │  Cog: VoiceKeeper                             │   │
-│  │   寝落ち集計完了 → #配信コメント へ報告メッセージ投稿  │   │
-│  └──────────────────────┬────────────────────────┘   │
-│                         │ on_message                  │
-│  ┌──────────────────────▼────────────────────────┐   │
-│  │  Cog: StreamCommentReset                      │   │
-│  │                                               │   │
-│  │  ┌──────────────────────┐                     │   │
-│  │  │  on_voice_keeper_end │ ← on_message        │   │
-│  │  │  (主トリガー)         │   (VoiceKeeper報告) │   │
-│  │  └──────────┬───────────┘                     │   │
-│  │             │ 当月未リセットなら                │   │
-│  │  ┌──────────▼───────────┐                     │   │
-│  │  │  fallback_reset      │ ← tasks.loop(24h)   │   │
-│  │  │  (フォールバック)      │   06:00 JST チェック│   │
-│  │  └──────────┬───────────┘                     │   │
-│  │             │ どちらも最終的に呼ぶ              │   │
-│  │  ┌──────────▼───────────┐                     │   │
-│  │  │  _execute_reset      │                     │   │
-│  │  │  (削除→再作成)        │                     │   │
-│  │  └──────────┬───────────┘                     │   │
-│  │             │                                 │   │
-│  │  ┌──────────▼───────────┐                     │   │
-│  │  │  self_heal           │ ← on_guild_         │   │
-│  │  │  (権限自己修復)       │   channel_update    │   │
-│  │  └──────────┬───────────┘                     │   │
-│  └─────────────┼───────────────────────────────  ┘   │
-│                │ HTTP (REST)                          │
-└────────────────┼─────────────────────────────────────┘
-                 │
-┌────────────────▼─────────────────────────────────────┐
-│             database_bridge (Rust)                   │
-│                                                      │
-│  ┌──────────────────────────────────────────────┐    │
-│  │  reset_log handler (sqlx + MariaDB)          │    │
-│  └──────────────────────────────────────────────┘    │
-└──────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph Discord
+        EV(["イベント・コマンド<br/>on_message / on_voice_state_update<br/>on_guild_channel_update / on_ready<br/>/reset_stream_comments / /stream_comments"])
+        CH[("#配信コメント")]
+        LOG[("#bot-log")]
+    end
+
+    subgraph Bot["discord_bot (Python)"]
+        COG["StreamCommentResetCog<br/>トリガー判定・ロック待ち"]
+        LOGIC["StreamCommentResetLogic<br/>リセット・Self Heal・ロック切替"]
+        SVC["StreamCommentResetService<br/>Discord API・bridge 呼び出し"]
+    end
+
+    subgraph Bridge["database_bridge (Rust)"]
+        H["reset_log handler"]
+        DB[("MariaDB")]
+    end
+
+    EV --> COG --> LOGIC --> SVC
+    SVC --> CH
+    SVC --> LOG
+    SVC -- "HTTP" --> H --> DB
 ```
 
 ### 3.1 Python 側の責務（`discord_bot`）
@@ -99,6 +85,7 @@ Discord サーバー「淡路帝国」の `#配信コメント` チャンネル�
 - スケジューラによる月次トリガー管理
 - チャンネル削除→再作成・overwrite 再設定
 - `on_guild_channel_update` による Self Heal 発動判定
+- 配信者の入退室に合わせた配信外ロックの切り替え（ADR-039）
 - スラッシュコマンドの受付と権限チェック
 - Rust 製 DB ブリッジへのログ記録リクエスト送信
 
@@ -280,8 +267,8 @@ async def _execute_reset(self, triggered_by: str):
         await self._report_error("チャンネル削除権限がありません", triggered_by)
         return
 
-    # overwrite を構築
-    overwrites = self._build_overwrites(guild)
+    # overwrite を構築（配信中なら @everyone の send_messages を許可で作る）
+    overwrites = self._build_overwrites(guild, unlocked=is_host_in_vc(guild, TARGET_USER_ID))
 
     new_channel = await guild.create_text_channel(
         name      = STREAM_COMMENT_CHANNEL_NAME,
@@ -299,13 +286,18 @@ async def _execute_reset(self, triggered_by: str):
 
     await self._report_success(triggered_by)
     await self._log_to_db(triggered_by, status="success")
+
+    # 配信者の在室に合わせてロック状態を合わせ直す（配信外ロック）
+    await self._sync_lock(guild, reason="リセット後の同期")
 ```
 
 #### overwrite 構築ヘルパー
 
 ```python
-def _build_overwrites(self, guild: discord.Guild) -> dict:
-    """CHANNEL_OVERWRITES_SPEC を discord.PermissionOverwrite に変換して返す"""
+def _build_overwrites(self, guild: discord.Guild, unlocked: bool = False) -> dict:
+    """CHANNEL_OVERWRITES_SPEC を discord.PermissionOverwrite に変換して返す
+    unlocked=True のとき @everyone の send_messages を許可する（配信中の再作成用）
+    """
     overwrites = {}
     for spec in CHANNEL_OVERWRITES_SPEC:
         target_key = spec["target"]
@@ -320,7 +312,10 @@ def _build_overwrites(self, guild: discord.Guild) -> dict:
 
         allow_perms = {p: True  for p in spec["allow"]}
         deny_perms  = {p: False for p in spec["deny"]}
-        overwrites[target] = discord.PermissionOverwrite(**{**allow_perms, **deny_perms})
+        perms = {**allow_perms, **deny_perms}
+        if target_key == "everyone" and unlocked:
+            perms["send_messages"] = True
+        overwrites[target] = discord.PermissionOverwrite(**perms)
 
     return overwrites
 ```
@@ -592,6 +587,7 @@ sequenceDiagram
           │
           ▼
   CHANNEL_OVERWRITES_SPEC を元に overwrite を構築
+  （配信中なら @everyone の send_messages を許可）
           │
           ▼
   同名・同カテゴリ・同ポジションでチャンネルを再作成
@@ -605,6 +601,9 @@ sequenceDiagram
           │
           ▼
   DB ブリッジ (Rust) にログ記録
+          │
+          ▼
+  配信者の在室に合わせてロックを同期（_sync_lock）
           │
           ▼
        完了
@@ -679,6 +678,41 @@ sequenceDiagram
        完了
 ```
 
+### 5.4 配信外ロック
+
+```
+[配信者が VC に入室]
+          │  on_voice_state_update
+          ▼
+  退室後のロック待ちを取り消す
+          │
+          ▼
+  @everyone の send_messages を許可（キャッシュ上で同じ状態でも書き込む）
+
+[配信者が VC から退室]
+          │  on_voice_state_update
+          ▼
+  STREAM_LOCK_DELAY_SECONDS 待つ
+          │
+          ▼
+  配信者が VC に戻っているか？
+       Yes → 何もしない
+       No  ↓
+          ▼
+  @everyone の send_messages を拒否
+
+[Bot の on_ready / 月次リセットの後]
+          │  _sync_lock
+          ▼
+  TARGET_USER_ID が未設定か？
+       Yes → 何もしない
+       No  ↓
+          ▼
+  配信者が VC にいれば許可、いなければ拒否
+```
+
+すでに目的の状態なら書き込まない（入室と手動操作を除く）。書き込んだら `#bot-log` に報告する。
+
 ---
 
 ## 6. 通知メッセージ仕様
@@ -750,11 +784,29 @@ sequenceDiagram
 - Bot: allow=view_channel|send_messages|manage_messages|manage_roles, deny=（なし）
 ```
 
+**`/stream_comments` の結果:**
+
+```
+✅ #配信コメント をロックしました。
+✅ #配信コメント を書き込み可にしました。
+❌ 切り替えに失敗しました。`#bot-log` を確認してください。
+```
+
 **権限エラー時:**
 
 ```
 ❌ このコマンドは `管理者` ロールのみ実行できます。
 ```
+
+### 6.6 管理者チャンネル：配信外ロック報告（`#bot-log`）
+
+```
+[StreamCommentReset] 🔒 ロック: #配信コメント（理由: 配信終了（ホスト退室））
+[StreamCommentReset] 🔓 ロック解除: #配信コメント（理由: ホストが VC に入室）
+[StreamCommentReset] ❌ #配信コメント の🔒 ロックに失敗しました（理由: 配信終了（ホスト退室））
+```
+
+理由には `ホストが VC に入室`、`配信終了（ホスト退室）`、`Bot 起動時の同期`、`リセット後の同期`、`手動操作 by <実行者>` のいずれかが入る。
 
 ---
 
@@ -769,6 +821,8 @@ sequenceDiagram
 | Discord API レート制限 (429) | Exponential Backoff でリトライ（最大5回） |
 | Self Heal 時に `Forbidden` | 管理者チャンネルにエラー通知（Bot 自身のサーバー権限を要確認） |
 | DB ブリッジへの接続失敗 | リセット処理自体は継続、管理者チャンネルに警告通知 |
+| ロック切替時に対象チャンネルが見つからない | 何も書き込まず、警告ログを出す |
+| ロック切替の書き込みに失敗 | 管理者チャンネルに失敗を報告する |
 
 ---
 
@@ -809,6 +863,15 @@ sequenceDiagram
 | DB ブリッジ障害 | DB 書き込み失敗時もリセット処理が完了し、管理者チャンネルに警告が送られること |
 | `triggered_by` の記録 | DB ログの `event_type` が `manual_reset`、`triggered_by` が実行者の Discord ID になること |
 
+**配信外ロックテスト**（`tests/test_stream_comment_reset.py`）
+
+| テストクラス | 確認内容 |
+|-------------|---------|
+| `TestBuildOverwritesLock` | 既定では `@everyone` の `send_messages` を拒否し、`unlocked=True` なら許可すること |
+| `TestSetCommentLock` | 許可・継承のチャンネルをロックできること、目的の状態なら書き込まないこと、`force=True` なら書き込むこと、解除できること |
+| `TestVoiceStateLock` | 入室で解除してロック待ちを取り消すこと、退室後も戻らなければロックすること、戻っていればロックしないこと |
+| `TestSyncLock` | 不在ならロック・在室なら解除すること、`TARGET_USER_ID` 未設定なら何もしないこと、リセット後に合わせ直すこと |
+
 ### 8.2 Rust
 
 - `sqlx::test` マクロによる DB 統合テスト
@@ -827,6 +890,7 @@ sequenceDiagram
 | `FALLBACK_HOUR_JST` | `int` | `6` | フォールバック cron の実行時刻（JST）。毎月21日のみ有効 |
 | `VOICE_KEEPER_REPORT_KEYWORD` | `str` | `"寝落ち"` | VoiceKeeper 報告メッセージの識別キーワード |
 | `CHANNEL_OVERWRITES_SPEC` | `list` | （上記参照） | 再作成時に設定する overwrite の定義 |
+| `STREAM_LOCK_DELAY_SECONDS` | `int` | `300` | 配信者の退室からロックまでの猶予（秒） |
 
 ---
 
@@ -834,4 +898,5 @@ sequenceDiagram
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
 - [FEATURE_MASS_MUTE.md](./FEATURE_MASS_MUTE.md)
+- [ADR-039: 配信外の #配信コメント を自動でロックする](../adr/031-040/039-stream-comment-off-stream-lock.md)
 - [CHANGELOG.md](../CHANGELOG.md)
