@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "invariant.bridge_failure_split": {
+      "verifier_symbols": {
+        "discord_bot::tests::test_bridge_client::TestBridgeClientAPIError::test_204_returns_true": {
+          "file": "discord_bot/tests/test_bridge_client.py",
+          "signature_hash": "bb8ce354136ecc92be554a617b6590eb5fddf3573e30d206ac53566315365a64",
+          "body_hash": "374640b4bf2a855b604c1c40606afab404c8d67fb35dec12602efdab1c1079e9"
+        },
+        "discord_bot::tests::test_bridge_client::TestBridgeClientAPIError::test_500_returns_none_not_unavailable": {
+          "file": "discord_bot/tests/test_bridge_client.py",
+          "signature_hash": "20626e714ab635a6cc3c056e42d12f9dce393bf3429e7004c465910b38e2a3b3",
+          "body_hash": "cdafb8aa8b2762762da3c64e795f1efbff0c12895c83737af11f923cf05bdbaf"
+        },
+        "discord_bot::tests::test_bridge_client::TestBridgeClientUnavailable::test_connect_error_raises_bridge_unavailable": {
+          "file": "discord_bot/tests/test_bridge_client.py",
+          "signature_hash": "850f4f0ed4b6f60cb7b46f36da8fe789d134843094d0f31ae794a277e631c3b2",
+          "body_hash": "d7d15944c5ee9ee23ffddb9261d689d57f9d0643df3a22a45e186e14043ed801"
+        },
+        "discord_bot::tests::test_bridge_client::TestBridgeClientUnavailable::test_timeout_raises_bridge_unavailable": {
+          "file": "discord_bot/tests/test_bridge_client.py",
+          "signature_hash": "59332fb12fb6abcb441078dc7c5a230afddb2ffb6935ee7b423aba87e23fb13f",
+          "body_hash": "b7007b82ac2fe7f26092a5e76e74c0c1d1c33e448db4f7b3991173acaf960566"
+        }
+      }
+    },
+    "invariant.oauth_state_single_use": {
+      "verifier_symbols": {
+        "discord_bot::tests::test_webapp_auth::test_callback_rejects_missing_or_wrong_state": {
+          "file": "discord_bot/tests/test_webapp_auth.py",
+          "signature_hash": "23671ffb3bf9d2d81684c101d4b42ab02a0732e67937be23829ecdeac33bf1a2",
+          "body_hash": "f8839dfd7a4eb744f6d510c6ea1ed9e853168750478a011b13532e134945f6d9"
+        },
+        "discord_bot::tests::test_webapp_auth::test_callback_rejects_when_login_was_not_started": {
+          "file": "discord_bot/tests/test_webapp_auth.py",
+          "signature_hash": "775a1f5c302a1abff5337e783c0776ffe75c879ac7d595d088047d21b682f542",
+          "body_hash": "1b9182f1436593fc5f5146e60086b72cb025ba6a30a34c08d075392ec660d007"
+        },
+        "discord_bot::tests::test_webapp_auth::test_callback_state_is_single_use": {
+          "file": "discord_bot/tests/test_webapp_auth.py",
+          "signature_hash": "6b3f46479ddf17655f45b6427a8585f76a3e511ba3ea33db9d057c21d8948f44",
+          "body_hash": "d3f549daf5c503d06e27696d5f18b43b834fa154498bda4ee42f1f43fa8d4e1b"
+        }
+      }
+    },
+    "invariant.off_stream_comment_lock": {
+      "verifier_symbols": {
+        "discord_bot::tests::test_stream_comment_reset::TestBuildOverwritesLock::test_locked_by_default": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "1ed777a7fef7558d15202b428c086e813c3dafd4c2ef53ddf2c7df9486758923",
+          "body_hash": "ca35b6afc188a983deec6bb6aec1761ef1b46698a40198d85347484cb547bba3"
+        },
+        "discord_bot::tests::test_stream_comment_reset::TestSetCommentLock::test_locks_inherited_channel": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "8c79fe1dcfc6e1580aebc289a11ecb20e84a5c6acbe28a9dde5707479aef7ca0",
+          "body_hash": "1a7c168ef242155c23205e2720266a0f52365a6a190b3492ec02bc0461abec78"
+        },
+        "discord_bot::tests::test_stream_comment_reset::TestSyncLock::test_resyncs_after_reset": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "2f75a9cbebd54c53365cb712d062a5a95bc3f2935360bcdbd4e2d4f16aeeff20",
+          "body_hash": "61f6651c05a39b71b8a326e6028da732e1c6a83d38b0e3cd7c77a0cb8a9b3d39"
+        },
+        "discord_bot::tests::test_stream_comment_reset::TestVoiceStateLock::test_join_unlocks_and_cancels_pending_lock": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "26287fc341199984c5ccdb3a54bdd77634d12e59425391a92141618c6f683a7f",
+          "body_hash": "abb249877c0ef0f9f5b8fa3c8c8b2f173266bcc1e0a967d4911607700d6fdb06"
+        },
+        "discord_bot::tests::test_stream_comment_reset::TestVoiceStateLock::test_leave_does_not_lock_if_host_returned": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "551b4c63664c51dba6408c2b88850c5c97b454e732a1b33c785e03bb971948bc",
+          "body_hash": "aa058e4fbc673d9db822e2f734bf5ac8c21b6f8cfd93c1406ee46c984bcccb3c"
+        },
+        "discord_bot::tests::test_stream_comment_reset::TestVoiceStateLock::test_leave_locks_after_delay_if_host_still_away": {
+          "file": "discord_bot/tests/test_stream_comment_reset.py",
+          "signature_hash": "d82ea5e4df3b677da96264ce7dbbe0fc089a0acbb9e040d6305cc9a4221e7f10",
+          "body_hash": "77453060a00f4733d8e84c2302fb798e7667e568d2490b0e637eb8b23c6bed16"
+        }
+      }
+    },
+    "invariant.overwrite_merge_keeps_unmanaged": {
+      "verifier_symbols": {
+        "discord_bot::tests::test_permission_service::TestApplyPermission::test_apply_keeps_unspecified_permissions": {
+          "file": "discord_bot/tests/test_permission_service.py",
+          "signature_hash": "de544ac150f5a908c9cfa7c86b274bdbf8e31235d6a9d77af8eac5257b63aaba",
+          "body_hash": "7fa38d0b9165a21c6c62d3cd8fa0f696159ae668c02c5762b4aa746cec87f189"
+        },
+        "discord_bot::tests::test_permission_service::TestNeedsRepair::test_no_repair_when_none_fields_ignored": {
+          "file": "discord_bot/tests/test_permission_service.py",
+          "signature_hash": "bb66926278f4b12b33d257edd27e4d6fdf2eea78e343ddb44ef9a7ef7563b323",
+          "body_hash": "6401a9c01c9023bd6e921ea8a30c18f049cc6b47dfedba386624eaaf9d599173"
+        }
+      }
+    },
+    "invariant.ws_requires_login": {
+      "verifier_symbols": {
+        "discord_bot::tests::test_webapp_auth::test_ws_rejects_unauthenticated_connection": {
+          "file": "discord_bot/tests/test_webapp_auth.py",
+          "signature_hash": "474b06e60ec92d0caeac50a495b7b1e1c05351de13f859299f5b9c1254ec0d98",
+          "body_hash": "bc4557ff33ef0d1ebc039bdfd12df1f48bb0d0908dbeb7733b0d606186bfcbd0"
+        }
+      }
+    },
+    "component.bridge_api": {
+      "signatures": {
+        "database_bridge::src::api::create_router": {
+          "file": "database_bridge/src/api/mod.rs",
+          "signature_hash": "5caa4c0483b00a0d8ce0b546983c04fbb7f714a4df571a1336fc87fd060970b8"
+        }
+      }
+    },
+    "component.bridge_db": {
+      "signatures": {
+        "database_bridge::src::db::connection::create_pool": {
+          "file": "database_bridge/src/db/connection.rs",
+          "signature_hash": "7243e06bfa63f7f501e463d1169bd74783ed048ff670981688d5b548d8bb0fe9"
+        }
+      }
+    },
+    "operation.bot_process::on_streamer_voice_change": {
+      "signatures": {
+        "discord_bot::cogs::stream_comment_reset::cog::StreamCommentResetCog::_cancel_lock_task": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "74f45f6156137ad1ab7ac3e3f25ad25bc2b247027865a78827e068654f454885"
+        },
+        "discord_bot::cogs::stream_comment_reset::cog::StreamCommentResetCog::_lock_after_delay": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "5bd6711b4caa306624984c11f665cb6beffdf48c659e7cf2b7a6e50ae113b400"
+        },
+        "discord_bot::cogs::stream_comment_reset::cog::StreamCommentResetCog::on_voice_state_update": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "2a67db79c32eeb2c57e101cbf95ec8a5586737aef36cc52f11acc17cfd09b90d"
+        }
+      }
+    },
+    "operation.bot_process::set_comment_lock": {
+      "signatures": {
+        "discord_bot::cogs::stream_comment_reset::logic::CHANNEL_OVERWRITES_SPEC": {
+          "file": "discord_bot/cogs/stream_comment_reset/logic.py",
+          "signature_hash": "f4cb06963a3479e6b2f0df927bfd67728d7538658113cc52df3d7bc594b5d42c"
+        },
+        "discord_bot::cogs::stream_comment_reset::logic::StreamCommentResetLogic::set_comment_lock": {
+          "file": "discord_bot/cogs/stream_comment_reset/logic.py",
+          "signature_hash": "e330c283af43fbd708c387b3b3ddae04d95b0b923a98672c19a735ff09e67e3b"
+        }
+      }
+    },
+    "operation.bot_process::sync_lock": {
+      "signatures": {
+        "discord_bot::cogs::stream_comment_reset::cog::StreamCommentResetCog::_sync_lock": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "e9b5d559dcbebf42c19b72bcf951384f2934cc819d06ccde056f19702276bae8"
+        }
+      }
+    },
+    "operation.bridge_runtime::startup": {
+      "signatures": {
+        "database_bridge::src::main::main": {
+          "file": "database_bridge/src/main.rs",
+          "signature_hash": "36ebbc0c43d09d6959f1a5aaf3f0850ee45fad67be17b25d4880686e26e068e1"
+        }
+      }
+    },
+    "operation.services::apply_permission": {
+      "signatures": {
+        "discord_bot::services::permission_service::PermissionService::apply_permission": {
+          "file": "discord_bot/services/permission_service.py",
+          "signature_hash": "e27faf0a160b5122611506c2fa0d0fff649369d39bdba8e96e0bbb04d654eec9"
+        },
+        "discord_bot::services::permission_service::PermissionService::merge_with_current": {
+          "file": "discord_bot/services/permission_service.py",
+          "signature_hash": "2c4aa8681397fe92a628b8773ca9271059f732792279127ee50030f9f057085f"
+        }
+      }
+    },
+    "operation.services::bridge_request": {
+      "signatures": {
+        "discord_bot::services::bridge_client::BridgeClient::request": {
+          "file": "discord_bot/services/bridge_client.py",
+          "signature_hash": "9cb6673168a87b69114eb375956e5c3ac6372774c8fbbe5e33c4f89febe4c581"
+        },
+        "discord_bot::services::bridge_client::BridgeUnavailableError": {
+          "file": "discord_bot/services/bridge_client.py",
+          "signature_hash": "35d5ae3fa22ba5ecb99001bf1c6ef26e9e7b527390d223dcfbd17d6b0162ab11"
+        }
+      }
+    },
+    "operation.services::set_everyone_overwrite": {
+      "signatures": {
+        "discord_bot::services::stream_comment_reset_service::StreamCommentResetService::set_everyone_overwrite": {
+          "file": "discord_bot/services/stream_comment_reset_service.py",
+          "signature_hash": "bf7066b64ec0012a3f677b4261283afeac9152c4ec2c55b0800a6129b8210aac"
+        }
+      }
+    },
+    "operation.webapp::oauth_callback": {
+      "signatures": {
+        "discord_bot::webapp::callback": {
+          "file": "discord_bot/webapp.py",
+          "signature_hash": "6f13f12c9924dfebdf809c0f98cd7865659569faa6892036e4654faaa4601d7c"
+        },
+        "discord_bot::webapp::login": {
+          "file": "discord_bot/webapp.py",
+          "signature_hash": "a55b26b87c9f53168e60a920e709e0b71dd5336678971cf49078a1221ed24cb2"
+        }
+      }
+    },
+    "operation.webapp::ws_proxy": {
+      "signatures": {
+        "discord_bot::webapp::ws_proxy": {
+          "file": "discord_bot/webapp.py",
+          "signature_hash": "3ae9fa324674769e50c30ec0850bd70f6f81996992fff80c5c09793529792c5b"
+        }
+      }
+    },
+    "config.bot_process::stream_lock_delay_seconds": {
+      "signatures": {
+        "discord_bot::cogs::stream_comment_reset::cog::STREAM_LOCK_DELAY_SECONDS": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "2debe2455c5f25d40b3f05e52c8d01d296fc342020b0c8ded061f42c2581d2cd"
+        }
+      }
+    },
+    "config.bot_process::target_user_id": {
+      "signatures": {
+        "discord_bot::cogs::stream_comment_reset::cog::TARGET_USER_ID": {
+          "file": "discord_bot/cogs/stream_comment_reset/cog.py",
+          "signature_hash": "fd748c96b684e8410408406ad2b18355e72cb9b0a6d7d0897d5b99cf0b3c6275"
+        }
+      }
+    }
+  }
+}
