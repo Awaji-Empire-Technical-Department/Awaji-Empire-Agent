@@ -53,6 +53,7 @@ ael.Component("bot_process") {
         ael.Use(ref.component("services")) { purpose = "Bridge access, permission repair, Discord notifications and channel writes." }
         ael.Use(ref.component("common")) { purpose = "Time-window and survey helpers." }
     ]
+    forbids = [ael.Forbid(ref.component("py_db_driver")) { reason = "Python never connects to MariaDB directly; all DB access goes through the bridge (ARCHITECTURE.md §3, ADR-003)." }]
     preserves = [ref.invariant("off_stream_comment_lock"), ref.invariant("overwrite_merge_keeps_unmanaged")]
 }
 
