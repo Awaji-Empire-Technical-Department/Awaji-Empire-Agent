@@ -194,11 +194,11 @@ BOT_ROLE_NAME=Bot
 
 | きっかけ | 動作 |
 |---------|------|
-| 配信者が VC に入室 | `@everyone` の `send_messages` を許可。退室後のロック待ちを取り消す |
+| 配信者が VC に入室 | `@everyone` の `send_messages` を許可（キャッシュ上で同じ状態でも書き込む）。退室後のロック待ちを取り消す |
 | 配信者が VC から退室 | `STREAM_LOCK_DELAY_SECONDS` 後も戻っていなければ拒否 |
 | `/stream_comments action:open\|close`（`管理者` ロール） | 手動で許可・拒否。ロック待ちを取り消す |
 | Bot の `on_ready` | 配信者の在室に合わせる |
-| 月次リセットの再作成 | 配信中なら許可、それ以外は拒否で作る |
+| 月次リセットの再作成 | 配信中なら許可、それ以外は拒否で作る。作成後に配信者の在室へ合わせ直す |
 
 状態が変わったときだけ `#bot-log` に報告する。`mass_mute` は `send_messages` を管理しない（`PermissionService.merge_with_current` で現在値に重ねる）。チャンネル説明欄の案内は手で設定する（リセットで `topic` は引き継ぐ）。
 
