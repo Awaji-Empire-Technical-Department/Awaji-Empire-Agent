@@ -14,7 +14,7 @@ docs/adr/
 │   └── README.md
 ├── 021-030/           ← ADR-021〜030: イベントシステム・インフラ整備
 │   └── README.md
-└── 031-040/           ← ADR-031〜040: （031 作成時に新設）
+└── 031-040/           ← ADR-031〜040: 保守・セキュリティ整備
     └── README.md
 ```
 
@@ -28,14 +28,17 @@ docs/adr/
   - ADR-011〜020 → `011-020/`
   - ADR-021〜030 → `021-030/`
   - ADR-031〜040 → `031-040/`（ADR-031 が発生したときに作成）
-- 新しい 10件ブロックに入った際は、そのディレクトリと `README.md` を **必ず同時に作成** する
+- 新しい 10件ブロックに入った際は、`docs/mood/contents/adrs.yaml` にブロックを足してから `scripts/build-docs.sh` を実行する（ディレクトリの `README.md` が作られる）
+
+> 一覧（この README と各ディレクトリの `README.md`）は [Another Mood](https://github.com/watanabe-kf1983/another-mood) で `docs/mood/` から生成している。README を直接編集せず、`docs/mood/` を直して `scripts/build-docs.sh` を実行する。
 
 ### 2. 新規 ADR の作成手順
 
-1. 次の番号を確認する（`021-030/` 内の最大番号 + 1）
+1. 次の番号を確認する（最新のディレクトリ内の最大番号 + 1）
 2. `TEMPLATE.md` をコピーして `NNN-kebab-case-title.md` にリネーム
 3. 対応するディレクトリ（`021-030/` など）に配置
-4. そのディレクトリの `README.md` の一覧表に追記する
+4. `docs/mood/contents/adrs.yaml` に番号・題・ステータス・作成日・ファイル名と概要を追記する
+5. `scripts/build-docs.sh` を実行して、一覧（この README と各ディレクトリの README）を作り直す
 
 ### 3. ステータスの種類
 
@@ -80,6 +83,7 @@ docs/adr/
 | [001-010/](001-010/README.md) | ADR-001〜010 | Phase 2〜4 基盤アーキテクチャ（Rust Bridge・ロビーシステム） |
 | [011-020/](011-020/README.md) | ADR-011〜020 | ラウンジ・大会・称号システム |
 | [021-030/](021-030/README.md) | ADR-021〜030 | イベントシステム・インフラ整備 |
+| [031-040/](031-040/README.md) | ADR-031〜040 | 保守・セキュリティ整備 |
 
 ## 参考資料
 
@@ -89,5 +93,4 @@ docs/adr/
 
 ---
 
-**最終更新**: 2026-06-13  
 **メンテナー**: Awaji Empire Technical Department

@@ -6,10 +6,10 @@
 
 | No. | タイトル | ステータス | 日付 |
 |-----|---------|-----------|------|
-| [ADR-011](011-stream-comment-reset.md) | #配信コメント チャンネル月次リセット機能 | 実装済み | — |
+| [ADR-011](011-stream-comment-reset.md) | #配信コメント チャンネル月次リセット機能 | 実装済 (Implemented) | — |
 | [ADR-012](012-general-tournament-system.md) | 汎用ゲーム大会システムの設計方針 | 提案中 | 2026-04-26 |
 | [ADR-013](013-lounge-system.md) | マリオカートワールド ラウンジシステムのアーキテクチャ方針 | 採用 | 2026-05-07 |
-| [ADR-014](014-stream-comment-reset-streaming-guard.md) | 配信中リセットガード（フェールセーフ） | 実装済み・更新 | — |
+| [ADR-014](014-stream-comment-reset-streaming-guard.md) | 配信中リセットガード（フェールセーフ） | 実装済・更新 (Updated) | — |
 | [ADR-015](015-title-system.md) | 称号システムのアーキテクチャ方針 | 採用 | 2026-05-18 |
 | [ADR-016](016-lounge-ux-realtime-improvements.md) | ラウンジ UX 改善・リアルタイム化・セキュリティ強化 | 採用 | 2026-05-22 |
 | [ADR-017](017-lounge-bugfix-session-result.md) | ラウンジシステム バグ修正・セッション結果表示の実装 | 採用 | 2026-05-22 |

@@ -14,12 +14,12 @@ from services.permission_service import PermissionResult, PermissionService
 logger = logging.getLogger(__name__)
 
 # 権限オブジェクトの定義
-# Why: 仕様で定義された権限テンプレート。MUTE_ONLY は送信可能だが
-#      mention_everyone と manage_webhooks を無効化。
+# Why: 仕様で定義された権限テンプレート。MUTE_ONLY は mention_everyone と
+#      manage_webhooks を無効化し、send_messages は指定しない（None = 関知しない）。
+#      #配信コメント の send_messages は配信外ロックが開閉するため（ADR-039）。
 #      READ_ONLY はさらに send_messages も無効化。
 SEND_OK_OVERWRITE = discord.PermissionOverwrite(
     read_messages=True,
-    send_messages=True,
     mention_everyone=False,
     manage_webhooks=False,
 )

@@ -20,8 +20,8 @@ REPO_DIR="/Awaji-Empire-Agent"
 WEBAPP_SERVICE="discord_webapp.service"      # Python webapp の systemd サービス名
 BRIDGE_SERVICE="database_bridge.service"   # Rust bridge の systemd サービス名
 NGINX_CONF_SRC="${REPO_DIR}/infra/nginx-awaji.conf"
-NGINX_CONF_DEST="/etc/nginx/sites-available/awaji-empire"
-NGINX_CONF_LINK="/etc/nginx/sites-enabled/awaji-empire"
+# nginx.org 版の nginx.conf は conf.d/*.conf だけを読み、sites-enabled は読まない（ADR-033, LESSON-009）
+NGINX_CONF_LINK="/etc/nginx/conf.d/awaji-empire.conf"
 
 # ============================================================
 # 前提チェック
@@ -64,20 +64,11 @@ systemctl is-active --quiet "${BRIDGE_SERVICE}" \
 echo ""
 echo "▶ [3/4] nginx 設定を適用 ..."
 
-# sites-available にコピー
-cp "${NGINX_CONF_SRC}" "${NGINX_CONF_DEST}"
-echo "  コピー: ${NGINX_CONF_SRC} → ${NGINX_CONF_DEST}"
-
-# sites-enabled にシンボリックリンクがなければ作成
-if [ ! -L "${NGINX_CONF_LINK}" ]; then
-    ln -sf "${NGINX_CONF_DEST}" "${NGINX_CONF_LINK}"
-    echo "  シンボリックリンク作成: ${NGINX_CONF_LINK}"
-fi
-
-# 既存のデフォルト設定を無効化（競合する場合）
-if [ -L "/etc/nginx/sites-enabled/default" ]; then
-    rm -f "/etc/nginx/sites-enabled/default"
-    echo "  デフォルト設定を無効化"
+# conf.d にリポジトリの設定へのシンボリックリンクを置く（git pull の内容がそのまま効く）。
+# conf.d/default.conf より名前順で先に読まれるため、:80 の既定サーバーになる
+if [ "$(readlink "${NGINX_CONF_LINK}" 2>/dev/null)" != "${NGINX_CONF_SRC}" ]; then
+    ln -sfn "${NGINX_CONF_SRC}" "${NGINX_CONF_LINK}"
+    echo "  シンボリックリンク作成: ${NGINX_CONF_LINK} → ${NGINX_CONF_SRC}"
 fi
 
 # 設定テスト & リロード

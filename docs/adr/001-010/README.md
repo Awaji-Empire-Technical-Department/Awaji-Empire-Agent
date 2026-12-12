@@ -7,15 +7,15 @@
 | No. | タイトル | ステータス | 日付 |
 |-----|---------|-----------|------|
 | [ADR-001](001-phase2-architecture-refactoring.md) | Phase 2 アーキテクチャ刷新・モジュール分離 | 承認済み | 2026-02-21 |
-| [ADR-002](002-phase3-rust-database-bridge.md) | Phase 3 Rust Database Bridge 導入 | 承認済み | 2026-02-23 |
-| [ADR-003](003-phase3b-python-rust-ipc-method.md) | Python ↔ Rust 通信方式に HTTP-based IPC を採用 | 承認済み | 2026-02-23 |
-| [ADR-004](004-phase3c-bridge-error-and-css-split.md) | BridgeUnavailableError 導入と CSS 分割リファクタリング | 承認済み | 2026-02-24 |
-| [ADR-005](005-phase3d-survey-response-fix.md) | Rust Bridge 型不一致修正・survey_responses UNIQUE KEY 追加 | 承認済み | 2026-02-25 |
-| [ADR-006](006-phase3d-mass-mute-self-unblocking.md) | Bot 自身の権限復旧（Self-unblocking）の導入 | 承認済み | 2026-02-25 |
+| [ADR-002](002-phase3-rust-database-bridge.md) | Phase 3 Rust Database Bridge 導入 | 承認済み（設計確定・実装着手） | 2026-02-23 |
+| [ADR-003](003-phase3b-python-rust-ipc-method.md) | Python ↔ Rust 通信方式に HTTP-based IPC を採用 | 承認済み (実装完了) | 2026-02-23 |
+| [ADR-004](004-phase3c-bridge-error-and-css-split.md) | Phase 3-C — BridgeUnavailableError の導入と CSS 分割リファクタリング | 承認済み (実装完了) | 2026-02-24 |
+| [ADR-005](005-phase3d-survey-response-fix.md) | Phase 3-D — Rust Bridge 型不一致の修正と survey_responses UNIQUE KEY 追加 | 承認済み (Phase 3-E 追加修正済み) | 2026-02-25 |
+| [ADR-006](006-phase3d-mass-mute-self-unblocking.md) | Phase 3-D — サーバー権限を利用した Bot 自身の権限復旧（Self-unblocking）の導入 | 承認済み | 2026-02-25 |
 | [ADR-007](007-rust-migration-permission-engine.md) | 権限エンジンおよびログ統合の Rust 移行 | 承認済み | 2026-02-26 |
 | [ADR-008](008-secure-lobby-system.md) | セキュア対戦ロビーシステムのアーキテクチャ選定 | 承認済み | 2026-02-26 |
-| [ADR-009](009-lobby-system-fixes.md) | セキュア対戦ロビーシステム不具合修正・仕様補完 (Phase 4.1) | 承認済み | — |
-| [ADR-010](010-lobby-websocket-tournament.md) | セキュア対戦ロビーの WebSocket 化と大会支援機能拡充 (Phase 4.2) | 実装済み | — |
+| [ADR-009](009-lobby-system-fixes.md) | セキュア対戦ロビーシステムの不具合修正と仕様補完 (Phase 4.1) | 承認済 (Approved) | — |
+| [ADR-010](010-lobby-websocket-tournament.md) | セキュア対戦ロビーシステムのWebSocket化と大会支援機能拡充 (Phase 4.2) | 提案中 (Proposed) / 実装済 (Implemented) | — |
 
 ## 概要
 

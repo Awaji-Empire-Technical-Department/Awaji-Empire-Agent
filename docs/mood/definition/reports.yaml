@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://watanabe-kf1983.github.io/another-mood/schemas/1/reports-schema.yaml
+
+# 各 README に書き戻すページだけを別ファイルにする
+file_per:
+  - adr_blocks.item
+  - features.item[]

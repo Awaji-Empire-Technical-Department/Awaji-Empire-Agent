@@ -3,6 +3,125 @@
 このプロジェクトのすべての重要な変更は、このファイルに記録されます。
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.0.0/) に基づいています。
 
+## [Unreleased]
+
+リポジトリ監査に基づく不要ファイルの削除と、Bot トークン取得経路の統一（ADR-031）。Webapp の認証強化と Bridge の非 root 化（ADR-032）。dashboard を nginx 経由に戻し、Quart をループバックだけで待ち受ける（LESSON-009）。webapp と database_bridge の OpenTelemetry によるトレース（ADR-036）。
+
+### Added
+
+- **PR の CI**（ADR-037、#149）: `.github/workflows/ci.yml` で、master への PR ごとに `uv run pytest` と `cargo test --locked` を回す。flake8 は構文エラーと未定義名だけを見て、`.venv` は対象から外す
+- **webapp → database_bridge のトレース**（ADR-036）: webapp（Quart の ASGI ミドルウェアと httpx）と bridge（axum の `TraceLayer`）を OpenTelemetry で計装し、`traceparent` で 1 本のトレースにつなぐ。OTLP/HTTP で送る。`OTEL_EXPORTER_OTLP_ENDPOINT` が設定されていなければ何もしない（設定するまで本番の挙動は変わらない）
+- 依存: Python に `opentelemetry-sdk`・`opentelemetry-exporter-otlp-proto-http`・`opentelemetry-instrumentation-asgi`・`opentelemetry-instrumentation-httpx`、Rust に `opentelemetry`・`opentelemetry_sdk`・`opentelemetry-otlp`・`opentelemetry-http`・`tracing-opentelemetry`
+
+### Security
+
+- **ログイン CSRF**: Discord OAuth2 に `state` を追加し、`/callback` で検証（不一致・欠落は 400、一度きり）
+- **WebSocket の未認証接続**: `/ws/hyouibana` を未ログインなら 401 で拒否
+- **不要な CORS 許可**: `cors(app, allow_origin="*")` と `quart-cors` 依存を削除
+- **`database_bridge.service` を root で実行していた**: `User=devuser` に変更（デプロイ時はテスト環境で先に起動確認すること）
+- **Quart が `0.0.0.0:5000` で待ち受けていた**: LAN から nginx を通さずに届いていた。待ち受けを `WEBAPP_HOST`（既定 `127.0.0.1`）にし、Docker では `docker-compose.yml` で `0.0.0.0` を渡す（#146）
+- **トレースに URL の秘密を残さない**（ADR-036）: `/confirm/<token>` の token や `/callback` の OAuth `code` を含むスパンの属性を `[redacted]` に置き換え、スパン名はルートのテンプレートにする
+
+### Fixed
+
+- **テストを通らないままデプロイされる問題**（ADR-037、#149）: `deploy.yml`（名前を「CD」に変更）が `ci.yml` を呼び、テストが通ったときだけ本番・テスト環境に反映する
+- **大会・称号のロール操作が動かない問題**: `routes/lobby.py`・`routes/tournament.py` が廃止済みの `token.txt` のみからトークンを読んでおり、`.env` 運用ではロール付与/削除が無言でスキップされていた（ADR-023 の移行漏れ・LESSON-008 と同型）。`DISCORD_TOKEN` から読むように修正
+- **`infra/nginx-awaji.conf` が本番で効いていなかった問題**: nginx.org 版の nginx.conf は `conf.d/*.conf` しか読まず、sites-enabled 前提の設定は読まれていなかった。Cloudflare Tunnel も `:5000` 直で、/static/ の配信や /ws/ のタイムアウト延長が使われていなかった。有効化手順を `conf.d/awaji-empire.conf` へのシンボリックリンクに改めた（#146、ADR-033、LESSON-009）
+- **`scripts/deploy.sh` の nginx 手順が効かない問題**: sites-available へのコピーと sites-enabled のリンクをやめ、`conf.d/awaji-empire.conf` → `infra/nginx-awaji.conf` のシンボリックリンクを作るようにした（#147）
+- **`.env.example` のギルド ID キー誤り**: `GUILD_ID` → `DISCORD_GUILD_ID`（コードが読むキー）。例のとおりに設定するとダッシュボードのギルドメンバー判定が無効になっていた。`DISCORD_REDIRECT_URI` の Markdown 記法混入も修正
+
+### Removed
+
+- `.github/workflows/python-package.yml`: flake8 が `.venv` を検査して常に失敗し、pytest まで進んでいなかった。`ci.yml` に置き換えた（ADR-037）
+- `token.txt` フォールバック（`routes/survey.py`・`routes/event.py`）
+- 未使用ファイル: `config.py.example`（ルート / `discord_bot/` の重複）、`discord_bot/cogs/voice_keeper.py.example`、`discord_bot/main.py`（TODO のままのスタブ）、`db_repair.py`（一度きりの破壊的 DB 修復スクリプト）
+- `webapp.py` に残っていた作業用コメント
+
+---
+
+## [1.8.4] - 2026-09-08
+
+2026年8月分の `#配信コメント` 月次リセットがフォールバックcron含め完全にスキップされたインシデントを受け、再発防止策を適用。
+
+### Fixed
+
+- **`fallback_reset` のスキップが無音だった問題**: 条件不一致で早期returnする際にログが一切出力されず、ネットワーク障害等で発火を逃してもインシデント検知が翌月までずれ込んでいた（2026-08-21分は09-08まで未検知）。発火時・スキップ時双方でログを出力するようにした（`_try_monthly_reset` の冪等スキップも同様）
+- **`should_fallback_run()` の `now.hour == 6` 二重ガードを削除**: `tasks.loop(time=...)` が既に06:00 JST発火を保証しており、実行タイミングが多少ずれた場合に無音で条件不一致になるリスクがあった。時刻判定はloop側に一任
+- **`now.day == 21` の単日縛りを `now.day >= 21` に変更**: 当日にネットワーク障害等で実行を逃すと翌月21日まで補完機会がなかった問題を修正し、当月末までの間、未リセットなら翌日以降のループ発火で補完できるようにした
+
+---
+
+## [1.8.3] - 2026-08-24
+
+`#配信コメント` チャンネルの月次自動リセットが機能していなかった不具合を修正。
+
+### Fixed
+
+- **フォールバックcronがJST壁時計に同期していなかった問題**: `stream_comment_reset` の `fallback_reset` 定時タスクが `@tasks.loop(hours=24)`（Bot起動時刻起点）で実装されており、内部の「毎月21日06:00 JST」判定がBotをその時間帯に再起動しない限り恒久的に成立しなかった。`mass_mute` と同じ `@tasks.loop(time=...)` パターンに変更し、壁時計に同期させた
+- **Bot再起動時の冪等性状態消失**: 当月リセット済みかの判定がインメモリ変数のみに依存しており、Bot再起動のたびに消失していた（既存のDB照会APIが未使用だった）。Cogロード時にDBを照会して状態を復元するようにし、再起動直後の二重リセットを防止
+
+---
+
+## [1.8.2] - 2026-07-23
+
+セキュリティレビューで発見した Webダッシュボードの脆弱性を修正。設計記録: `docs/adr/027`
+
+### Security
+
+- **格納型XSS の修正**（ADR-027）: 順位表・称号表を `fetch()` の生JSONから `innerHTML` へ描画する際、ユーザー制御値（Discord 表示名・称号名）を未エスケープで埋め込んでいた問題を修正。`tournament.js` / `lounge.js` / `dashboard_titles.js` の該当箇所へ `escapeHtml` を適用し、削除ボタンは属性へのユーザー値埋め込みを排除
+
+### Changed
+
+- **セッション署名鍵 `SECRET_KEY` の必須化（破壊的変更）**（ADR-027）: 既知の固定値へのフォールバックを廃し、未設定なら起動失敗（fail-closed）とした。Cookie 偽造による管理者なりすまし（認証バイパス）を構造的に防止。**`SECRET_KEY` 未設定の既存デプロイは webapp が起動しなくなるため、更新前に環境変数を設定すること**（`discord_bot/.env.example` 参照）
+
+---
+
+## [1.8.1] - 2026-06-14
+
+ギルド未加入者がフォーム回答後にダッシュボードへ流入できる不具合を修正。設計記録: `docs/adr/026`
+
+### Fixed
+
+- **ギルド未加入者のダッシュボード流入**（ADR-026）: ADR-024 の回答フロー緩和の副作用で、未加入者がフォーム回答後に「ホームへ戻る」やURL直打ちでダッシュボードへアクセスできていた問題を修正。ログイン時に加入状態を `session['is_guild_member']` に保持し、ダッシュボード(`index`)で未加入者を 403 で拒否（サーバーガード）。回答完了画面の「ホームへ戻る」ボタンも未加入者向けに無効化
+
+---
+
+## [1.8.0] - 2026-06-14
+
+イベント参加フォームの運用機能を大幅強化。スタッフ共同編集・回答削除・当日受付・メンバー同期を追加。設計記録: `docs/adr/024`, `025`
+
+### Added
+
+- **スタッフ共同編集**（ADR-025）
+  - フォーム編集画面の「共同編集スタッフ」からユーザー名検索でスタッフを追加し、編集・イベント管理・割り当て・通知・当日受付の権限を共有
+  - 共有されたフォームをスタッフ側ダッシュボードの「アンケート管理」に表示（「共有」バッジ・「○○さんから共有」・共有元バナー）
+  - スタッフ追加時に本人へ Discord DM 通知（共有元・編集リンク付き）
+  - スタッフの追加削除・フォーム削除・公開切替はオーナー専用
+- **回答の削除**（ADR-025）
+  - 回答者本人がフォームから自分の回答を取り消し可能（間違い回答の救済。紐づく応募登録も削除）
+  - 管理者（オーナー/スタッフ）がイベント管理画面から応募を削除可能
+- **当日モード（チェックイン）**（ADR-025）
+  - オフ会当日の受付専用ページを追加。承認済み参加者を部ごとに一覧し、来場をタップで記録
+  - CSV エクスポートに「来場」列を追加
+- **ギルドメンバー一括同期**
+  - Bot 起動時の自動同期と管理者用スラッシュコマンド `/sync_members`。ゲートウェイのキャッシュを使い Discord REST 呼び出しは 0 回、DB 書き込みはバッチ upsert に集約
+- **回答リンクの共有/コピーボタン**
+  - ダッシュボードのアンケート管理・イベント管理画面・回答ページの3か所からワンタップでコピー
+- **回答フローのギルドチェック緩和**（ADR-024）
+  - 回答ページに限りサーバー未加入の Discord アカウントでも回答可能（オフ会集計の取りこぼし防止）。管理系画面は従来通り加入必須
+  - 回答送信後の DM を応募内容の「控え」として位置づけ
+
+### Fixed
+
+- **CI/CD で Rust 変更が反映されない**: `deploy.yml` が `database_bridge.service` を再起動しておらず、`cargo build` した新バイナリが古いプロセスのまま動作していた。bridge を依存サービスより先に restart するよう修正（LESSON-007）
+- **webapp からの DM が届かない**: `routes/survey.py`・`routes/event.py` が廃止済みの `token.txt` に依存しており `DISCORD_BOT_TOKEN=None` で送信スキップしていた。`.env` の `DISCORD_TOKEN` 優先に統一（ADR-023 移行漏れ・LESSON-008）
+
+### Changed
+
+- 回答リンク共有ボタンをクリップボードへの自動コピー優先に統一（全画面で挙動を揃え、文言を「回答リンクをコピー」に）
+
+---
+
 ## [1.7.1] - 2026-06-04
 
 ドキュメント整備・VoiceKeeper ボイスチャンネル内OpenChatへの報告対応。

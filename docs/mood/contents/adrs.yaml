@@ -1,0 +1,249 @@
+adr_blocks:
+  "001-010":
+    title: Phase 2〜4 基盤アーキテクチャ
+    intro: このディレクトリには、プロジェクト初期の基盤構築フェーズ（Phase 2〜4）に関する Architecture Decision Record が収録されています。
+    overview: Phase 2〜4 基盤アーキテクチャ（Rust Bridge・ロビーシステム）
+    summary: |-
+      - **ADR-001〜004**: Python モノリスから Rust Bridge を挟んだ多層アーキテクチャへの刷新。HTTP-based IPC による Python ↔ Rust 通信方式の確立。
+      - **ADR-005〜006**: Phase 3-D の緊急修正。型不一致・DB スキーマ修正、および Bot 自身が権限を失った際の自己復旧メカニズムの導入。
+      - **ADR-007**: 権限エンジン・ログ基盤を Rust に移行し、パフォーマンスと一貫性を向上。
+      - **ADR-008〜010**: セキュアな対戦ロビーシステムの設計・実装・WebSocket 化。大会管理機能の拡充。
+    adrs:
+      "001":
+        title: Phase 2 アーキテクチャ刷新・モジュール分離
+        status: 承認済み
+        date: "2026-02-21"
+        file: 001-phase2-architecture-refactoring.md
+      "002":
+        title: Phase 3 Rust Database Bridge 導入
+        status: 承認済み（設計確定・実装着手）
+        date: "2026-02-23"
+        file: 002-phase3-rust-database-bridge.md
+      "003":
+        title: Python ↔ Rust 通信方式に HTTP-based IPC を採用
+        status: 承認済み (実装完了)
+        date: "2026-02-23"
+        file: 003-phase3b-python-rust-ipc-method.md
+      "004":
+        title: Phase 3-C — BridgeUnavailableError の導入と CSS 分割リファクタリング
+        status: 承認済み (実装完了)
+        date: "2026-02-24"
+        file: 004-phase3c-bridge-error-and-css-split.md
+      "005":
+        title: Phase 3-D — Rust Bridge 型不一致の修正と survey_responses UNIQUE KEY 追加
+        status: 承認済み (Phase 3-E 追加修正済み)
+        date: "2026-02-25"
+        file: 005-phase3d-survey-response-fix.md
+      "006":
+        title: Phase 3-D — サーバー権限を利用した Bot 自身の権限復旧（Self-unblocking）の導入
+        status: 承認済み
+        date: "2026-02-25"
+        file: 006-phase3d-mass-mute-self-unblocking.md
+      "007":
+        title: 権限エンジンおよびログ統合の Rust 移行
+        status: 承認済み
+        date: "2026-02-26"
+        file: 007-rust-migration-permission-engine.md
+      "008":
+        title: セキュア対戦ロビーシステムのアーキテクチャ選定
+        status: 承認済み
+        date: "2026-02-26"
+        file: 008-secure-lobby-system.md
+      "009":
+        title: セキュア対戦ロビーシステムの不具合修正と仕様補完 (Phase 4.1)
+        status: 承認済 (Approved)
+        file: 009-lobby-system-fixes.md
+      "010":
+        title: セキュア対戦ロビーシステムのWebSocket化と大会支援機能拡充 (Phase 4.2)
+        status: 提案中 (Proposed) / 実装済 (Implemented)
+        file: 010-lobby-websocket-tournament.md
+
+  "011-020":
+    title: ラウンジ・大会・称号システム
+    intro: このディレクトリには、配信コメント管理、汎用大会システム、マリオカートワールド ラウンジシステム、称号システムの構築に関する Architecture Decision Record が収録されています。
+    overview: ラウンジ・大会・称号システム
+    summary: |-
+      - **ADR-011・014**: 配信コメントチャンネルの月次リセット機能と、配信中にリセットが走らないためのフェールセーフ機構。
+      - **ADR-012**: ゲーム種別を問わず利用できる汎用大会管理システムの設計方針。
+      - **ADR-013**: マリオカートワールドのラウンジシステム全体のアーキテクチャ（セッション管理・スコア集計・ロール付与）。
+      - **ADR-015**: 実績連動型の称号システムの設計（付与条件・ロール・UI）。
+      - **ADR-016〜020**: ラウンジシステムの継続的改善。リアルタイム化（WebSocket）、申告方式の変更、モバイル UI 対応、称号・モーダル表示バグの修正。
+    adrs:
+      "011":
+        title: "#配信コメント チャンネル月次リセット機能"
+        status: 実装済 (Implemented)
+        file: 011-stream-comment-reset.md
+      "012":
+        title: 汎用ゲーム大会システムの設計方針
+        status: 提案中
+        date: "2026-04-26"
+        file: 012-general-tournament-system.md
+      "013":
+        title: マリオカートワールド ラウンジシステムのアーキテクチャ方針
+        status: 採用
+        date: "2026-05-07"
+        file: 013-lounge-system.md
+      "014":
+        title: 配信中リセットガード（フェールセーフ）
+        status: 実装済・更新 (Updated)
+        file: 014-stream-comment-reset-streaming-guard.md
+      "015":
+        title: 称号システムのアーキテクチャ方針
+        status: 採用
+        date: "2026-05-18"
+        file: 015-title-system.md
+      "016":
+        title: ラウンジ UX 改善・リアルタイム化・セキュリティ強化
+        status: 採用
+        date: "2026-05-22"
+        file: 016-lounge-ux-realtime-improvements.md
+      "017":
+        title: ラウンジシステム バグ修正・セッション結果表示の実装
+        status: 採用
+        date: "2026-05-22"
+        file: 017-lounge-bugfix-session-result.md
+      "018":
+        title: ラウンジ申告方式変更 — セッション最終順位申告方式
+        status: 採用
+        date: "2026-05-23"
+        file: 018-lounge-final-score-reporting.md
+      "019":
+        title: ラウンジ UI モバイル対応修正・WS 切断時のポーリング補完
+        status: 採用
+        date: "2026-05-23"
+        file: 019-lounge-mobile-ui.md
+      "020":
+        title: ラウンジ 覇者称号未付与・結果モーダル未表示の修正
+        status: 採用
+        date: "2026-05-23"
+        file: 020-lounge-title-modal-fixes.md
+
+  "021-030":
+    title: イベントシステム・インフラ整備
+    intro: このディレクトリには、イベント参加フォームシステムの構築、運用自動化、インフラ整備に関する Architecture Decision Record が収録されています。
+    overview: イベントシステム・インフラ整備
+    summary: |-
+      - **ADR-021**: Discord 上でイベント参加フォームを完結させるシステムの設計（フォーム生成・応募受付・管理 UI）。
+      - **ADR-022**: イベント締切日時の自動処理スケジューラーと、部ごとの参加受付トグル UI の追加。
+      - **ADR-023**: Bot トークンを平文ファイル管理から `.env` + `python-dotenv` による環境変数管理へ移行し、セキュリティを強化。
+      - **ADR-024**: イベントフォームの回答フローのみギルド加入チェックを緩和（オフ会集計の取りこぼし防止）し、回答リンク共有ボタンを追加。DM は応募内容の控えとして位置づけ。
+      - **ADR-025**: スタッフ共同編集（ユーザー名検索でフォーム管理権限を共有）、回答の本人/管理者削除、オフ会当日の受付（チェックイン）モードを追加。
+      - **ADR-026**: ADR-024 の副作用で生じた、ギルド未加入者がフォーム回答後にダッシュボードへ流入できる不具合を修正。加入状態をセッションに保持し、ダッシュボード側でサーバーガード（403）＋回答完了画面のボタン無効化で対処。
+      - **ADR-027**: セキュリティレビューで発見した Webダッシュボードの格納型XSS（表示名・称号名を経路とする）を、fetch 由来値の `innerHTML` 描画箇所へ `escapeHtml` を適用して修正。あわせてセッション署名鍵 `SECRET_KEY` のフォールバックを廃し必須化（未設定なら起動失敗）。
+      - **ADR-028**: 本番と同じ Ubuntu 24.04 ベースで `mariadb` と `app` の 2 サービスを `docker-compose.yml` に定義し、開発環境を再現できるようにした。`database_bridge`・`bot.py`・`webapp.py` は同一コンテナ内で起動し、アプリケーションコードは変更しない。
+      - **ADR-029**: Linux カーネルの脆弱性 CVE-2026-99999（CVSS 9.3, AV:L）を受けて本番 VM を `apt full-upgrade` と再起動で更新した。ただし Ubuntu 24.04 の修正版（6.8.0-149）はまだ出ておらず、CVE は未解消。
+      - **ADR-030**: お名前.com を運営する GMO の別サービスでセキュリティインシデントが起きたことを受け、レジストラを Cloudflare に移管して DNS・Tunnel と一元化した。お名前.com のアカウントは削除。
+
+      > **Note:** 031 以降は [`031-040/`](../031-040/README.md) を参照してください。
+    adrs:
+      "021":
+        title: イベント参加フォームシステム
+        status: 採用
+        date: "2026-05-24"
+        file: 021-event-form-system.md
+      "022":
+        title: イベント締切自動処理・部制トグルUI
+        status: 採用
+        date: "2026-05-25"
+        file: 022-event-deadline-scheduler-session-toggle.md
+      "023":
+        title: Discord Bot トークン管理を token.txt から .env へ移行
+        status: 採用
+        date: "2026-05-28"
+        file: 023-discord-token-dotenv-migration.md
+      "024":
+        title: イベントフォーム回答側のギルドチェック緩和・回答リンク共有ボタン
+        status: 採用
+        date: "2026-06-14"
+        file: 024-event-form-guild-bypass-share.md
+      "025":
+        title: スタッフ共同編集 / 回答削除 / 当日モード（チェックイン）
+        status: 採用
+        date: "2026-06-14"
+        file: 025-survey-collaborators-response-delete-checkin.md
+      "026":
+        title: ギルド未加入者のダッシュボード流入防止
+        status: 採用
+        date: "2026-06-14"
+        file: 026-event-form-guild-nonmember-dashboard-block.md
+      "027":
+        title: Webダッシュボードの格納型XSS修正とセッション署名鍵の必須化
+        status: 採用
+        date: "2026-07-23"
+        file: 027-webapp-xss-and-secret-key-hardening.md
+      "028":
+        title: Docker Compose による開発環境の再現
+        status: 採用
+        date: "2026-09-22"
+        file: 028-docker-compose-dev-environment.md
+      "029":
+        title: 本番サーバのカーネル更新（CVE-2026-99999 対応）
+        status: 採用（CVE 未解消・追加対応待ち）
+        date: "2026-10-28"
+        file: 029-production-kernel-update-cve-2026-99999.md
+      "030":
+        title: awajiempire.net のレジストラをお名前.com から Cloudflare Registrar へ移管
+        status: 採用
+        date: "2026-10-28"
+        file: 030-domain-registrar-transfer-to-cloudflare.md
+
+  "031-040":
+    title: 保守・セキュリティ整備
+    intro: このディレクトリには、リポジトリの保守・セキュリティ整備に関する Architecture Decision Record が収録されています。
+    overview: 保守・セキュリティ整備
+    summary: |-
+      - **ADR-031**: `routes/lobby.py`・`routes/tournament.py` が `token.txt` のみを読んでいた ADR-023 の移行漏れを修正し、Bot トークンの取得元を `DISCORD_TOKEN` に統一。未使用の `config.py.example`・`main.py`・`db_repair.py` 等を削除し、`.env.example` のギルド ID キーを `DISCORD_GUILD_ID` に修正。
+      - **ADR-032**: ログイン CSRF 対策として OAuth2 `state` を検証。`/ws/hyouibana` を未ログインなら 401 で拒否。不要な `cors(allow_origin="*")` と `quart-cors` 依存を削除。`database_bridge.service` を `User=devuser` に変更。
+      - **ADR-033**: nginx 1.30.x の脆弱性修正（1.30.7 など）を受けて本番 VM の nginx を更新した。更新後は nginx.org の `conf.d/` しか読まず、リポジトリの設定（`sites-enabled` 前提）が読み込まれておらず、本番の nginx は経路外だった可能性が高いことが判明（`deploy.sh` との食い違いは未解決）。1.24.0（Ubuntu 標準）から 1.30.7（nginx.org stable）へ配布元ごと切り替えた。
+      - **ADR-034**（下書き）: INC-001 を受け、「前提の崩れ」を監視するために Zabbix を導入する。Proxmox 上の専用の非特権 LXC に、Zabbix 専用の MariaDB を同居させる。Web UI は LAN 内のみ。エージェントは PSK で暗号化。Grafana は残し、通知は Zabbix に一本化。Zabbix のバージョンは 8.0 LTS（2026-11-06 に決定）。詳細は [docs/monitoring/](../../monitoring/README.md)。
+      - **ADR-035**（下書き）: Zabbix を置き換えず、OpenTelemetry を並行して入れる。専用の非特権 LXC にコア版 OTel Collector と Prometheus 2.45 を置き、Proxmox VE 9 の Metric Server（OpenTelemetry）から送る（段階 1）。アプリ層ゲストの Collector（段階 2）、アプリの計装・Zabbix 8.0 の APM は後の段階。
+      - **ADR-036**（下書き）: 段階 3 の一部。webapp（Quart）と database_bridge（axum）をトレースで計装し、`traceparent` で 1 本のトレースにつなぐ。`OTEL_EXPORTER_OTLP_ENDPOINT` が無ければ何もしない。URL の token・OAuth の code はスパンに残さない。保存先と Bot の計装は未定。
+      - **ADR-037**（下書き）: 形骸化していた `python-package.yml` を削除し、PR で Python（pytest）と Rust（cargo test）を回す `ci.yml` を作る。`deploy.yml`（CD）は `ci.yml` を呼んで、テストが通ったときだけデプロイする。
+      - **ADR-038**（下書き）: ADR・機能仕様の一覧（各 README）を、Another Mood で `docs/mood/` の YAML から生成する。`scripts/build-docs.sh` で書き戻す。ADR 本文と食い違っていた題・ステータスと、抜けていた ADR-028 を直した。
+      - **ADR-039**（下書き）: Issue #154 の 1 番。配信者（`TARGET_USER_ID`）が VC にいる間だけ `#配信コメント` に書けるようにし、退室して 5 分たったら自動でロックする。`/stream_comments` で手動開閉。`mass_mute` が `@everyone` の overwrite を丸ごと置き換えてロックを外していたため、`PermissionService` の書き込みを「現在値に期待値を重ねる」形に変えた。
+    adrs:
+      "031":
+        title: token.txt フォールバックの全廃と不要ファイルの削除
+        status: 採用
+        date: "2026-11-01"
+        file: 031-remove-token-txt-and-unused-files.md
+      "032":
+        title: Webapp の OAuth state 検証・WebSocket 認証・CORS 撤去と database_bridge の非 root 化
+        status: 採用
+        date: "2026-11-01"
+        file: 032-webapp-oauth-state-ws-auth-cors-bridge-user.md
+      "033":
+        title: 本番 VM の nginx 更新（nginx 1.30.x の脆弱性修正への追随）
+        status: 採用
+        date: "2026-11-19"
+        file: 033-production-nginx-update-1-30.md
+      "034":
+        title: Zabbix による監視基盤の導入（構成・DB・公開方法）
+        status: 提案中（下書き。導入前）
+        date: "2026-11-05"
+        file: 034-zabbix-monitoring-introduction.md
+      "035":
+        title: OpenTelemetry の導入（Zabbix 8.0 と並行し、役割を分ける）
+        status: 提案中（下書き。導入前）
+        date: "2026-11-06"
+        file: 035-opentelemetry-introduction.md
+      "036":
+        title: webapp と database_bridge を OpenTelemetry で計装する（トレース）
+        status: 提案中（実装済み・本番未投入）
+        date: "2026-12-06"
+        file: 036-opentelemetry-app-tracing.md
+      "037":
+        title: CI/CD を分ける（PR で CI、マージで CD）
+        status: 提案中
+        date: "2026-12-06"
+        file: 037-ci-cd-split.md
+      "038":
+        title: ADR・機能仕様の一覧を Another Mood で生成する
+        status: 提案中
+        date: "2026-12-09"
+        file: 038-docs-index-another-mood.md
+      "039":
+        title: 配信外の #配信コメント を自動でロックする
+        status: 提案中
+        date: "2026-12-12"
+        file: 039-stream-comment-off-stream-lock.md

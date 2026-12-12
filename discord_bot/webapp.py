@@ -1,9 +1,9 @@
 import os
 import asyncio
+import secrets
 import aiohttp
 import httpx
-from quart import Quart, render_template, request, redirect, url_for, session, current_app, websocket
-from quart_cors import cors
+from quart import Quart, render_template, request, redirect, url_for, session, current_app, websocket, abort
 from dotenv import load_dotenv
 
 # routes/* のモジュール読込時に DISCORD_TOKEN 等を参照するため、
@@ -21,11 +21,15 @@ from services.lounge_service import LoungeService
 from services.bridge_client import BridgeUnavailableError
 from services.survey_service import SurveyService
 from services.log_service import LogService
+from telemetry import setup_telemetry
 
 ADMIN_USER_ID = os.getenv("ADMIN_USER_ID", "")
 
 class Config:
-    SECRET_KEY = os.getenv('SECRET_KEY', 'default_insecure_key')
+    # SECRET_KEY はセッションCookieの署名鍵。既知の固定値へフォールバックすると
+    # Cookie偽造による管理者なりすまし（認証バイパス）が可能になるため、
+    # 未設定なら起動時に停止させる（ADR-025）。
+    SECRET_KEY = os.environ['SECRET_KEY']
     CLIENT_ID = os.getenv('DISCORD_CLIENT_ID')
     CLIENT_SECRET = os.getenv('DISCORD_CLIENT_SECRET')
     REDIRECT_URI = os.getenv('DISCORD_REDIRECT_URI')
@@ -34,8 +38,10 @@ class Config:
     CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN')
 
 app = Quart(__name__, static_folder='static', static_url_path='/static')
-app = cors(app, allow_origin="*")
 app.secret_key = Config.SECRET_KEY
+
+# トレースの送信（OTEL_EXPORTER_OTLP_ENDPOINT が無ければ何もしない。ADR-036）
+setup_telemetry(app)
 
 # Blueprintの登録
 app.register_blueprint(survey_bp)
@@ -50,6 +56,10 @@ BRIDGE_WS_URL = "ws://127.0.0.1:7878/ws/hyouibana"
 @app.websocket('/ws/hyouibana')
 async def ws_proxy():
     """ブラウザのWSリクエストをRust Bridgeへ中継する。"""
+    # Why: 接続元ページ（ラウンジ・大会・ロビー）はすべてログイン必須なので、
+    #      WS も未ログインなら accept 前に 401 で拒否する（ADR-032）。
+    if not session.get('discord_user'):
+        abort(401)
     async with aiohttp.ClientSession() as sess:
         try:
             async with sess.ws_connect(BRIDGE_WS_URL) as bridge_ws:
@@ -101,22 +111,28 @@ def inject_static_versions():
     )
 
 # --- 認証ルート (Auth) ---
-# ... (login, callback, logout は変更なしのため省略。実際はそのまま残す)
-# 省略記法が使えないため、全量を書くか、diff を工夫する。
-# ここでは一旦 index のみを書き換える。
-
-# --- 認証ルート (Auth) ---
 @app.route('/login')
 async def login():
     scope = "identify email guilds"
+    # Why: OAuth2 の state で、自分が開始していない認可フローの callback を拒否する
+    #      （ログインCSRF対策, ADR-032）。
+    state = secrets.token_urlsafe(32)
+    session['oauth_state'] = state
     discord_auth_url = (
         f"https://discord.com/api/oauth2/authorize?client_id={Config.CLIENT_ID}"
         f"&redirect_uri={Config.REDIRECT_URI}&response_type=code&scope={scope}"
+        f"&state={state}"
     )
     return await render_template('login.html', auth_url=discord_auth_url)
 
 @app.route('/callback')
 async def callback():
+    expected_state = session.pop('oauth_state', None)
+    state = request.args.get('state', '')
+    # bytes で比較: str の compare_digest は非ASCII入力で TypeError (→500) になるため
+    if not expected_state or not secrets.compare_digest(state.encode(), expected_state.encode()):
+        return "Error: Invalid OAuth state. Please log in again.", 400
+
     code = request.args.get('code')
     if not code:
         return "Error: No code provided.", 400
@@ -151,16 +167,24 @@ async def callback():
             #      回答以外の管理系画面は従来通りギルド加入を必須とする。
             next_url = session.get('next_url', '') or ''
             is_form_answer = '/form/' in next_url
-            if Config.TARGET_GUILD_ID and not is_form_answer:
+            # 加入状態を判定してセッションに保持する。
+            # Why: フォーム回答フローはギルド未加入でもログインを許可する（ADR-024）が、
+            #      その結果ダッシュボード(index)へ素通りできてしまう不具合があった。
+            #      未加入フラグをセッションに残し、回答フロー以外の画面（ダッシュボード等）
+            #      では従来通りアクセスを拒否することで根本対処する。
+            is_guild_member = True
+            if Config.TARGET_GUILD_ID:
                 r_guilds = await client.get('https://discord.com/api/users/@me/guilds', headers=auth_header)
                 if r_guilds.status_code == 200:
                     guilds = r_guilds.json()
                     # ID比較は文字列同士で行う
                     guild_ids = [str(g['id']) for g in guilds]
-                    if str(Config.TARGET_GUILD_ID) not in guild_ids:
+                    is_guild_member = str(Config.TARGET_GUILD_ID) in guild_ids
+                    if not is_guild_member and not is_form_answer:
                         return await render_template('access_denied.html'), 403
                 else:
                     return f"Failed to fetch guilds: {r_guilds.status_code}", 500
+            session['is_guild_member'] = is_guild_member
 
             # 3. ユーザー情報取得
             r_user = await client.get('https://discord.com/api/users/@me', headers=auth_header)
@@ -251,7 +275,11 @@ async def index():
     user = session.get('discord_user')
     if not user:
         return redirect(url_for('login'))
-    
+
+    # ギルド未加入者はフォーム回答のみ許可されており、ダッシュボードへは入れない（ADR-024）。
+    if Config.TARGET_GUILD_ID and not session.get('is_guild_member', True):
+        return await render_template('access_denied.html'), 403
+
     try:
         # SurveyService 経由で取得 (Rust Bridge を利用)
         # 自分が作成したフォーム + スタッフとして共有されたフォームをまとめて表示する。
@@ -278,5 +306,5 @@ async def index():
         return f"System Error: {e}", 500
 
 if __name__ == '__main__':
-    # ローカル開発用設定
-    app.run(host='0.0.0.0', port=5000)
+    # 本番は nginx (127.0.0.1:80) 経由でのみ受ける。Docker ではポート公開のため WEBAPP_HOST=0.0.0.0 を渡す
+    app.run(host=os.getenv('WEBAPP_HOST', '127.0.0.1'), port=5000)

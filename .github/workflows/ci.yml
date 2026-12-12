@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  # CD（deploy.yml）がデプロイ前に同じテストを呼ぶ
+  workflow_call:
+
+jobs:
+  python:
+    name: Python (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: discord_bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint (syntax errors and undefined names only)
+        run: uv run --with flake8 flake8 . --extend-exclude .venv --count --select=E9,F63,F7,F82 --show-source --statistics
+      - run: uv run pytest
+
+  rust:
+    name: Rust (cargo test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: database_bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: database_bridge
+      - run: cargo test --locked
+
+  docs:
+    name: Docs (mood build)
+    # 一覧の生成し忘れはデプロイを止める理由にならないので、CD から呼ばれたときは動かさない
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv tool install another-mood==1.2.0
+      - run: scripts/build-docs.sh
+      - name: Check generated READMEs are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            echo "::error::一覧（README）が docs/mood/ と合っていません。scripts/build-docs.sh を実行してコミットしてください。"
+            exit 1
+          fi
