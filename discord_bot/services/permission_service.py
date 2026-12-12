@@ -86,7 +86,7 @@ class PermissionService:
             overwrite: 適用する権限上書きオブジェクト
         """
         try:
-            await channel.set_permissions(role, overwrite=overwrite)
+            await channel.set_permissions(role, overwrite=PermissionService.merge_with_current(channel, role, overwrite))
             return PermissionResult(
                 channel_name=channel.name,
                 success=True,
@@ -96,7 +96,7 @@ class PermissionService:
             # --- 自己修復試行 ---
             if await PermissionService.repair_self_if_blocked(channel):
                 try:
-                    await channel.set_permissions(role, overwrite=overwrite)
+                    await channel.set_permissions(role, overwrite=PermissionService.merge_with_current(channel, role, overwrite))
                     return PermissionResult(channel_name=channel.name, success=True, action="applied")
                 except discord.Forbidden:
                     pass # 修復したが依然として失敗
@@ -125,6 +125,21 @@ class PermissionService:
                 action="applied",
                 error=msg,
             )
+
+    @staticmethod
+    def merge_with_current(
+        channel: discord.TextChannel,
+        role: discord.Role,
+        expected: discord.PermissionOverwrite,
+    ) -> discord.PermissionOverwrite:
+        """現在の overwrite に expected の指定値（None 以外）だけを重ねた新しい overwrite を返す。
+
+        Why: set_permissions(overwrite=...) は丸ごと置き換えるため、expected で None の権限
+             （例: 配信外ロックが管理する send_messages, ADR-039）を消してしまう。
+        """
+        merged = discord.PermissionOverwrite.from_pair(*channel.overwrites_for(role).pair())
+        merged.update(**{perm: value for perm, value in expected if value is not None})
+        return merged
 
     @staticmethod
     def needs_repair(
@@ -183,7 +198,7 @@ class PermissionService:
             role.name,
         )
         try:
-            await channel.set_permissions(role, overwrite=expected)
+            await channel.set_permissions(role, overwrite=PermissionService.merge_with_current(channel, role, expected))
             return PermissionResult(
                 channel_name=channel.name,
                 success=True,
@@ -193,7 +208,7 @@ class PermissionService:
             # --- 自己修復試行 ---
             if await PermissionService.repair_self_if_blocked(channel):
                 try:
-                    await channel.set_permissions(role, overwrite=expected)
+                    await channel.set_permissions(role, overwrite=PermissionService.merge_with_current(channel, role, expected))
                     return PermissionResult(channel_name=channel.name, success=True, action="repaired")
                 except discord.Forbidden:
                     pass

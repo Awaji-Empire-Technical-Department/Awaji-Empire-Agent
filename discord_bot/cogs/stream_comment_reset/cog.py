@@ -4,7 +4,9 @@
 # - 具体的な処理は logic.py へ委譲
 
 import os
+import asyncio
 import logging
+from typing import Literal, Optional
 from datetime import datetime, timezone, timedelta, time as dt_time
 
 import discord
@@ -24,6 +26,8 @@ GUILD_ID = int(os.getenv("DISCORD_GUILD_ID", "0"))
 TARGET_USER_ID = int(os.getenv("TARGET_USER_ID", "0"))
 ADMIN_ROLE_NAME = "管理者"
 FALLBACK_HOUR_JST = 6
+# 回線が一瞬落ちただけではロックしないための猶予
+STREAM_LOCK_DELAY_SECONDS = int(os.getenv("STREAM_LOCK_DELAY_SECONDS", "300"))
 
 
 class StreamCommentResetCog(commands.Cog):
@@ -33,12 +37,14 @@ class StreamCommentResetCog(commands.Cog):
     - fallback_reset: 毎月21日 06:00 JST のフォールバック cron
     - on_guild_channel_update: Self Heal（Bot 権限の自動復元）
     - /reset_stream_comments: 管理者向けスラッシュコマンド
+    - 配信外ロック: ホストが VC にいる間だけ書き込み可（/stream_comments で手動開閉）
     """
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._last_reset_month: int | None = None
         self._pending_reset: bool = False
+        self._lock_task: Optional[asyncio.Task] = None
         self.fallback_reset.start()
 
     async def cog_load(self):
@@ -49,6 +55,7 @@ class StreamCommentResetCog(commands.Cog):
 
     def cog_unload(self):
         self.fallback_reset.cancel()
+        self._cancel_lock_task()
 
     # ================================================================
     # 主トリガー: VoiceKeeper 報告検知
@@ -119,16 +126,36 @@ class StreamCommentResetCog(commands.Cog):
         before: discord.VoiceState,
         after: discord.VoiceState,
     ):
-        """ホストが VC を退室したとき、予約済みリセットがあれば自動実行する。"""
+        """ホストの VC 入退室で配信外ロックを切り替え、退室時は予約リセットも実行する。"""
         if member.id != TARGET_USER_ID:
             return
+
+        if before.channel is None and after.channel is not None:
+            self._cancel_lock_task()
+            await StreamCommentResetLogic.set_comment_lock(
+                member.guild, locked=False, reason="ホストが VC に入室", force=True,
+            )
+            return
+
         if not (before.channel is not None and after.channel is None):
             return
+
+        self._cancel_lock_task()
+        self._lock_task = asyncio.create_task(self._lock_after_delay(member.guild))
+
         if not self._pending_reset:
             return
 
         self._pending_reset = False
         await self._try_monthly_reset(triggered_by="pending_on_stream_end", force=True)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        """起動・再接続時にロック状態をホストの在室に合わせる（停止中の取りこぼし対策）。"""
+        guild = self.bot.get_guild(GUILD_ID)
+        if guild is None:
+            return
+        await self._sync_lock(guild, reason="Bot 起動時の同期")
 
     # ================================================================
     # スラッシュコマンド
@@ -167,7 +194,9 @@ class StreamCommentResetCog(commands.Cog):
             if channel is None:
                 await interaction.followup.send("❌ 対象チャンネルが見つかりません。", ephemeral=True)
                 return
-            overwrites = StreamCommentResetLogic.build_overwrites(guild)
+            overwrites = StreamCommentResetLogic.build_overwrites(
+                guild, unlocked=StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID),
+            )
             preview = "\n".join(
                 f"- {target.name}: allow={ow.pair()[0].value}, deny={ow.pair()[1].value}"
                 for target, ow in overwrites.items()
@@ -184,9 +213,11 @@ class StreamCommentResetCog(commands.Cog):
         success, msg = await StreamCommentResetLogic.execute_reset(
             guild=guild,
             triggered_by=str(interaction.user),
+            unlocked=StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID),
         )
         if success:
             self._last_reset_month = datetime.now(JST).month
+            await self._sync_lock(guild, reason="リセット後の同期")
             await interaction.followup.send(
                 "✅ リセットを実行しました。`#bot-log` を確認してください。",
                 ephemeral=True,
@@ -194,6 +225,37 @@ class StreamCommentResetCog(commands.Cog):
         else:
             await interaction.followup.send(f"❌ リセット失敗: {msg}", ephemeral=True)
 
+    @app_commands.command(
+        name="stream_comments",
+        description="【管理者専用】#配信コメント の書き込みを手動で開閉します",
+    )
+    @app_commands.describe(action="open: 書き込み可 / close: ロック")
+    @app_commands.default_permissions()
+    @app_commands.checks.has_role(ADMIN_ROLE_NAME)
+    async def stream_comments(
+        self,
+        interaction: discord.Interaction,
+        action: Literal["open", "close"],
+    ):
+        await interaction.response.defer(ephemeral=True)
+        guild = self.bot.get_guild(GUILD_ID)
+        if guild is None:
+            await interaction.followup.send("❌ ギルドが見つかりません。", ephemeral=True)
+            return
+
+        # 手動操作を優先し、退室後の自動ロック待ちは取り消す
+        self._cancel_lock_task()
+        locked = action == "close"
+        ok = await StreamCommentResetLogic.set_comment_lock(
+            guild, locked=locked, reason=f"手動操作 by {interaction.user}", force=True,
+        )
+        if ok:
+            state = "ロックしました" if locked else "書き込み可にしました"
+            await interaction.followup.send(f"✅ #{STREAM_COMMENT_CHANNEL_NAME} を{state}。", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ 切り替えに失敗しました。`#bot-log` を確認してください。", ephemeral=True)
+
+    @stream_comments.error
     @reset_stream_comments.error
     async def reset_stream_comments_error(
         self,
@@ -243,6 +305,33 @@ class StreamCommentResetCog(commands.Cog):
         success, _ = await StreamCommentResetLogic.execute_reset(
             guild=guild,
             triggered_by=triggered_by,
+            unlocked=StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID),
         )
         if success:
             self._last_reset_month = now.month
+            await self._sync_lock(guild, reason="リセット後の同期")
+
+    async def _sync_lock(self, guild: discord.Guild, reason: str) -> None:
+        """ロック状態をホストの在室に合わせる。
+
+        リセット中（旧チャンネル削除〜新チャンネル作成）に入室すると入室側のロック解除が
+        チャンネルを見つけられず空振りするため、リセット後にもう一度合わせる。
+        """
+        if TARGET_USER_ID == 0:
+            return  # 未設定なら自動開閉しない（永久にロックされるのを防ぐ）
+        in_vc = StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID)
+        await StreamCommentResetLogic.set_comment_lock(guild, locked=not in_vc, reason=reason)
+
+    def _cancel_lock_task(self) -> None:
+        if self._lock_task is not None and not self._lock_task.done():
+            self._lock_task.cancel()
+        self._lock_task = None
+
+    async def _lock_after_delay(self, guild: discord.Guild) -> None:
+        """退室から猶予後もホストが戻っていなければロックする。"""
+        await asyncio.sleep(STREAM_LOCK_DELAY_SECONDS)
+        if StreamCommentResetLogic.is_host_in_vc(guild, TARGET_USER_ID):
+            return
+        await StreamCommentResetLogic.set_comment_lock(
+            guild, locked=True, reason="配信終了（ホスト退室）",
+        )
