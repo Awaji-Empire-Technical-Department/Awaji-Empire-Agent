@@ -96,6 +96,7 @@ class TestApplyPermission(TestCase):
         """正常に権限を適用できる場合"""
         channel = AsyncMock(spec=discord.TextChannel)
         channel.name = "test-channel"
+        channel.overwrites_for = MagicMock(return_value=discord.PermissionOverwrite())
         role = MagicMock(spec=discord.Role)
         overwrite = discord.PermissionOverwrite(read_messages=True)
 
@@ -106,12 +107,32 @@ class TestApplyPermission(TestCase):
         self.assertTrue(result.success)
         self.assertEqual(result.action, "applied")
         self.assertEqual(result.channel_name, "test-channel")
-        channel.set_permissions.assert_awaited_once_with(role, overwrite=overwrite)
+        applied = channel.set_permissions.await_args.kwargs["overwrite"]
+        self.assertEqual(applied.pair(), overwrite.pair())
+
+    def test_apply_keeps_unspecified_permissions(self):
+        """expected で None の権限（配信外ロックの send_messages 等）は現在値を残す"""
+        channel = AsyncMock(spec=discord.TextChannel)
+        channel.name = "配信コメント"
+        channel.overwrites_for = MagicMock(
+            return_value=discord.PermissionOverwrite(send_messages=False, attach_files=False)
+        )
+        role = MagicMock(spec=discord.Role)
+        overwrite = discord.PermissionOverwrite(read_messages=True, mention_everyone=False)
+
+        asyncio.run(PermissionService.apply_permission(channel, role, overwrite))
+
+        applied = channel.set_permissions.await_args.kwargs["overwrite"]
+        self.assertIs(applied.send_messages, False)
+        self.assertIs(applied.attach_files, False)
+        self.assertIs(applied.read_messages, True)
+        self.assertIs(applied.mention_everyone, False)
 
     def test_forbidden_error(self):
         """権限不足でForbiddenが発生する場合"""
         channel = AsyncMock(spec=discord.TextChannel)
         channel.name = "restricted-channel"
+        channel.overwrites_for = MagicMock(return_value=discord.PermissionOverwrite())
         channel.set_permissions.side_effect = discord.Forbidden(
             MagicMock(status=403), "Missing Permissions"
         )
@@ -169,7 +190,9 @@ class TestCheckAndRepair(TestCase):
 
         self.assertTrue(result.success)
         self.assertEqual(result.action, "repaired")
-        channel.set_permissions.assert_awaited_once_with(role, overwrite=expected)
+        channel.set_permissions.assert_awaited_once()
+        applied = channel.set_permissions.await_args.kwargs["overwrite"]
+        self.assertEqual(applied.pair(), expected.pair())
 
 
 class TestPermissionResult(TestCase):

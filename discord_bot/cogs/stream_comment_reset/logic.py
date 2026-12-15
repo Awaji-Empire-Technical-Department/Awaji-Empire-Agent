@@ -26,7 +26,8 @@ VOICE_KEEPER_REPORT_KEYWORD = os.getenv("VOICE_KEEPER_REPORT_KEYWORD", "寝落�
 BOT_ROLE_NAME = os.getenv("BOT_ROLE_NAME", "Bot")
 
 CHANNEL_OVERWRITES_SPEC: List[Dict[str, Any]] = [
-    {"target": "everyone", "allow": ["view_channel", "send_messages"], "deny": []},
+    # send_messages は既定で拒否（配信外ロック, ADR-039）。配信中だけ set_comment_lock で開ける
+    {"target": "everyone", "allow": ["view_channel"], "deny": ["send_messages"]},
     {"target": "bot",      "allow": ["view_channel", "send_messages",
                                      "manage_messages", "manage_roles"], "deny": []},
 ]
@@ -87,8 +88,12 @@ class StreamCommentResetLogic:
     # ================================================================
 
     @staticmethod
-    def build_overwrites(guild: discord.Guild) -> Dict[Any, discord.PermissionOverwrite]:
-        """CHANNEL_OVERWRITES_SPEC を discord.PermissionOverwrite に変換する。"""
+    def build_overwrites(
+        guild: discord.Guild, unlocked: bool = False,
+    ) -> Dict[Any, discord.PermissionOverwrite]:
+        """CHANNEL_OVERWRITES_SPEC を discord.PermissionOverwrite に変換する。
+        unlocked=True のとき @everyone の send_messages を許可する（配信中の再作成用）。
+        """
         overwrites: Dict[Any, discord.PermissionOverwrite] = {}
 
         for spec in CHANNEL_OVERWRITES_SPEC:
@@ -117,7 +122,10 @@ class StreamCommentResetLogic:
 
             allow_perms = {p: True for p in spec["allow"]}
             deny_perms = {p: False for p in spec["deny"]}
-            overwrites[target] = discord.PermissionOverwrite(**{**allow_perms, **deny_perms})
+            perms = {**allow_perms, **deny_perms}
+            if target_key == "everyone" and unlocked:
+                perms["send_messages"] = True
+            overwrites[target] = discord.PermissionOverwrite(**perms)
 
         return overwrites
 
@@ -129,6 +137,7 @@ class StreamCommentResetLogic:
     async def execute_reset(
         guild: discord.Guild,
         triggered_by: str,
+        unlocked: bool = False,
     ) -> Tuple[bool, str]:
         """チャンネル削除→再作成のリセットを実行する。
 
@@ -164,7 +173,7 @@ class StreamCommentResetLogic:
             return False, error_msg
 
         # overwrite 構築 + チャンネル再作成
-        overwrites = StreamCommentResetLogic.build_overwrites(guild)
+        overwrites = StreamCommentResetLogic.build_overwrites(guild, unlocked=unlocked)
 
         new_channel = await svc.create_channel(
             guild,
@@ -219,6 +228,46 @@ class StreamCommentResetLogic:
         if member is None:
             return False
         return member.voice is not None and member.voice.channel is not None
+
+    # ================================================================
+    # 配信外ロック
+    # ================================================================
+
+    @staticmethod
+    async def set_comment_lock(
+        guild: discord.Guild, locked: bool, reason: str, force: bool = False,
+    ) -> bool:
+        """#配信コメント の @everyone send_messages を切り替える。
+
+        既に目的の状態なら何もしない（ホストの VC 出入りのたびに報告が流れるのを防ぐ）。
+        force=True ならキャッシュ上で同じ状態でも書き込む。ロック書き込みの途中で入室すると
+        キャッシュが古いまま「開いている」と見えるため、入室・手動操作では必ず書く。
+        Returns: 目的の状態になっていれば True。
+        """
+        channel = discord.utils.get(guild.text_channels, name=STREAM_COMMENT_CHANNEL_NAME)
+        if channel is None:
+            logger.warning("[StreamCommentReset] ロック切替: 対象チャンネル未検出")
+            return False
+
+        overwrite = channel.overwrites_for(guild.default_role)
+        if not force and overwrite.send_messages is (not locked):
+            return True
+        overwrite.send_messages = not locked
+
+        svc = StreamCommentResetService
+        label = "🔒 ロック" if locked else "🔓 ロック解除"
+        if not await svc.set_everyone_overwrite(channel, overwrite, reason):
+            await svc.send_admin_report(
+                guild, ADMIN_REPORT_CHANNEL_NAME,
+                f"[StreamCommentReset] ❌ #{channel.name} の{label}に失敗しました（理由: {reason}）",
+            )
+            return False
+
+        await svc.send_admin_report(
+            guild, ADMIN_REPORT_CHANNEL_NAME,
+            f"[StreamCommentReset] {label}: #{channel.name}（理由: {reason}）",
+        )
+        return True
 
     # ================================================================
     # Self Heal 判定・実行
